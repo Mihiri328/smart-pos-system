@@ -1,5 +1,4 @@
-
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useState, useEffect } from "react";
 import logo from "../img/black logo.png";
 import {
   LayoutDashboard,
@@ -9,13 +8,13 @@ import {
   Truck,
   ClipboardList,
   Users,
+  Bell,
   History,
   ChartNoAxesCombined,
   Settings,
   LogOut,
   Menu,
   X,
-  AlertCircle,
 
   // Statistics Icons
   PackageCheck,
@@ -23,12 +22,9 @@ import {
   PackageX,
   TrendingUp,
 
-
   Pencil,
-Trash2,
-MoreHorizontal,
+  Trash2,
 } from "lucide-react";
-
 
 import sambaRice from "../img/rice.png";
 import freshMilk from "../img/freshMilk500ml.png";
@@ -45,7 +41,6 @@ const initialProducts = [
   {
     id: 1,
     name: "Samba Rice (1kg)",
-    sku: "PRD001",
     category: "Grains & Rice",
     unit: "Pack",
     price: 220,
@@ -56,8 +51,7 @@ const initialProducts = [
   {
     id: 2,
     name: "Kothmale fresh milk",
-    sku: "PRD002",
-    category: "Dairy Products",
+    category: "Daily Products",
     unit: "Bottle",
     price: 450,
     stock: 40,
@@ -67,7 +61,6 @@ const initialProducts = [
   {
     id: 3,
     name: "White Sugar",
-    sku: "PRD003",
     category: "Grains & Rice",
     unit: "Kg",
     price: 280,
@@ -78,8 +71,7 @@ const initialProducts = [
   {
     id: 4,
     name: "Cooking oil (1L)",
-    sku: "PRD004",
-    category: "Dairy Products",
+    category: "Daily Products",
     unit: "Bottle",
     price: 650,
     stock: 10,
@@ -89,8 +81,7 @@ const initialProducts = [
   {
     id: 5,
     name: "Tea Bags (200g)",
-    sku: "PRD005",
-    category: "Dairy Products",
+    category: "Daily Products",
     unit: "Pack",
     price: 550,
     stock: 200,
@@ -100,7 +91,6 @@ const initialProducts = [
   {
     id: 6,
     name: "Prima Noodles",
-    sku: "PRD006",
     category: "Snacks",
     unit: "Pack",
     price: 120,
@@ -111,7 +101,6 @@ const initialProducts = [
   {
     id: 7,
     name: "Salt (400g)",
-    sku: "PRD007",
     category: "Spices & Masala",
     unit: "Pack",
     price: 100,
@@ -122,7 +111,6 @@ const initialProducts = [
   {
     id: 8,
     name: "Surf Excel (500g)",
-    sku: "PRD008",
     category: "Cleaning Items",
     unit: "Pack",
     price: 390,
@@ -133,7 +121,6 @@ const initialProducts = [
   {
     id: 9,
     name: "Marie Biscuits",
-    sku: "PRD009",
     category: "Snacks",
     unit: "Pack",
     price: 150,
@@ -142,9 +129,8 @@ const initialProducts = [
     image: marieBiscuits,
   },
   { id: 10, 
-    name: "Fresh Milk 500ml",
-     sku: "PRD010", 
-     category: "Dairy Products", 
+    name: "Fresh Milk 500ml", 
+     category: "Daily Products", 
      unit: "Bottle", 
      price: 280, 
      stock: 5, 
@@ -153,13 +139,16 @@ const initialProducts = [
      
     
   },
-];
+].map((product) => ({
+  ...product,
+  item_id: product.id,
+}));
 
 const initialCategories = [
   "Grains & Rice",
   "Beverages",
   "Snacks",
-  "Dairy Products",
+  "Daily Products",
   "HouseHold",
   "Personal Care",
   "Spices & Masala",
@@ -192,12 +181,62 @@ const money = (value) =>
     maximumFractionDigits: 2,
   });
 
+  
+const productImages = import.meta.glob("../img/*", {
+  eager: true,
+  query: "?url",
+  import: "default",
+});
+
+const getProductImage = (imagePath) => {
+  if (!imagePath) return null;
+
+  if (/^(https?:|data:|blob:)/i.test(imagePath)) {
+    return imagePath;
+  }
+
+  const fileName = String(imagePath)
+    .replace(/\\/g, "/")
+    .split("/")
+    .pop();
+
+  const matchedImage = Object.entries(productImages).find(
+    ([path]) =>
+      path.split("/").pop().toLowerCase() ===
+      fileName.toLowerCase()
+  );
+
+  return matchedImage ? matchedImage[1] : null;
+};
+
+
+
+const API_URL = "http://localhost:5000/api/products";
+
+const apiRequest = async (url, options = {}) => {
+  const response = await fetch(url, {
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+    ...options,
+  });
+
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    throw new Error(data.message || "Something went wrong.");
+  }
+
+  return data;
+};
+
 export default function ProductManagement({ onNavigate, onLogout }) {
-  const [products, setProducts] = useState(initialProducts);
-  const [categories, setCategories] = useState(initialCategories);
+  const [products, setProducts] = useState([]);
+const [categories, setCategories] = useState([]);
+const [loading, setLoading] = useState(true);
   const [selectedCategory, setSelectedCategory] = useState("All Categories");
   const [search, setSearch] = useState("");
-  const [globalSearch, setGlobalSearch] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [showModal, setShowModal] = useState(false);
@@ -212,22 +251,52 @@ export default function ProductManagement({ onNavigate, onLogout }) {
   const [showNotifications, setShowNotifications] = useState(false);
 
   const [form, setForm] = useState({
-    name: "",
-    sku: "",
-    category: initialCategories[0],
-    unit: "Pack",
-    price: "",
-    stock: "",
-  });
+  name: "",
+  category: initialCategories[0],
+  unit: "Pack",
+  price: "",
+  stock: "",
+  image: "",
+});
+
+  useEffect(() => {
+  const loadProductsAndCategories = async () => {
+    try {
+      setLoading(true);
+
+      const [productsData, categoriesData] = await Promise.all([
+        apiRequest(API_URL),
+        apiRequest(`${API_URL}/categories`),
+      ]);
+
+      setProducts(
+  productsData.map((product) => ({
+    ...product,
+    image: getProductImage(product.image),
+  }))
+);
+
+      setCategories(
+        categoriesData.map((category) => category.category_name)
+      );
+    } catch (error) {
+      console.error("Load products/categories error:", error);
+      setNotice(error.message || "Failed to load products.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  loadProductsAndCategories();
+}, []);
 
   const filteredProducts = useMemo(() => {
-    const query = `${search} ${globalSearch}`.trim().toLowerCase();
+    const query = search.trim().toLowerCase();
 
     return products.filter((product) => {
       const matchesSearch =
         !query ||
         product.name.toLowerCase().includes(query) ||
-        product.sku.toLowerCase().includes(query) ||
         product.category.toLowerCase().includes(query);
 
       const matchesCategory =
@@ -244,7 +313,7 @@ export default function ProductManagement({ onNavigate, onLogout }) {
 
       return matchesSearch && matchesCategory && matchesStock;
     });
-  }, [products, search, globalSearch, selectedCategory, stockFilter]);
+  }, [products, search, selectedCategory, stockFilter]);
 
   const totalPages = Math.max(
     1,
@@ -267,17 +336,21 @@ export default function ProductManagement({ onNavigate, onLogout }) {
     (product) => product.stock === 0
   ).length;
 
+  const criticalProducts = products.filter(
+  (product) => Number(product.stock) <= 10
+);
+
   const openAddModal = () => {
     setEditingProduct(null);
 
     setForm({
-      name: "",
-      sku: "",
-      category: categories[0] || "Other Items",
-      unit: "Pack",
-      price: "",
-      stock: "",
-    });
+  name: "",
+  category: categories[0] || "Other Items",
+  unit: "Pack",
+  price: "",
+  stock: "",
+  image: "",
+});
 
     setShowModal(true);
   };
@@ -287,73 +360,111 @@ export default function ProductManagement({ onNavigate, onLogout }) {
 
     setForm({
       name: product.name,
-      sku: product.sku,
       category: product.category,
       unit: product.unit,
       price: String(product.price),
       stock: String(product.stock),
+      image: product.image || "",
     });
 
     setShowModal(true);
   };
 
-  const handleSave = (event) => {
-    event.preventDefault();
 
-    const name = form.name.trim();
-    const sku = form.sku.trim();
+const handleSave = async (event) => {
+  event.preventDefault();
 
-    if (!name || !sku || form.price === "" || form.stock === "") {
-      setNotice("Please fill in all required fields.");
-      return;
-    }
+  const name = form.name.trim();
+  const price = Number(form.price);
+  const stock = Number(form.stock);
 
-    const duplicateSku = products.some(
-      (product) =>
-        product.sku.toLowerCase() === sku.toLowerCase() &&
-        product.id !== editingProduct?.id
-    );
+  if (
+    !name ||
+    form.price === "" ||
+    form.stock === "" ||
+    !form.category ||
+    !form.unit
+  ) {
+    setNotice("Please fill in all required fields.");
+    return;
+  }
 
-    if (duplicateSku) {
-      setNotice("This SKU already exists. Please use another SKU.");
-      return;
-    }
+  if (!Number.isFinite(price) || price < 0) {
+    setNotice("Please enter a valid price.");
+    return;
+  }
 
-    const stock = Math.max(0, Number(form.stock));
+  if (!Number.isInteger(stock) || stock < 0) {
+    setNotice("Stock must be a whole number greater than or equal to 0.");
+    return;
+  }
 
-    const productData = {
-      ...form,
-      name,
-      sku,
-      price: Math.max(0, Number(form.price)),
-      stock,
-      status: getStatus(stock),
-    };
+  const productData = {
+    name,
+    category: form.category,
+    unit: form.unit,
+    price,
+    stock,
+    image: form.image || null,
+  };
 
+  try {
     if (editingProduct) {
+      const data = await apiRequest(
+        `${API_URL}/${editingProduct.id}`,
+        {
+          method: "PUT",
+          body: JSON.stringify(productData),
+        }
+      );
+
       setProducts((previous) =>
         previous.map((product) =>
           product.id === editingProduct.id
-            ? { ...product, ...productData }
+            ? {
+                ...data.product,
+                image: getProductImage(data.product.image),
+              }
             : product
         )
       );
 
       setNotice("Product updated successfully.");
+
     } else {
+      const data = await apiRequest(API_URL, {
+        method: "POST",
+        body: JSON.stringify(productData),
+      });
+
       setProducts((previous) => [
         ...previous,
-        { id: Date.now(), ...productData },
+        {
+          ...data.product,
+          image: getProductImage(data.product.image),
+        },
       ]);
 
       setNotice("New product added successfully.");
     }
 
     setShowModal(false);
-  };
+    setEditingProduct(null);
 
-  const handleDelete = (product) => {
-    if (!window.confirm(`Delete "${product.name}"?`)) return;
+  } catch (error) {
+    console.error("Save product error:", error);
+    setNotice(error.message || "Failed to save product.");
+  }
+};
+
+
+  const handleDelete = async (product) => {
+  if (!window.confirm(`Delete "${product.name}"?`)) return;
+
+  try {
+    await apiRequest(`${API_URL}/${product.id}`, {
+      method: "DELETE",
+    });
 
     setProducts((previous) =>
       previous.filter((item) => item.id !== product.id)
@@ -364,28 +475,32 @@ export default function ProductManagement({ onNavigate, onLogout }) {
     );
 
     setNotice("Product deleted successfully.");
-  };
+  } catch (error) {
+    console.error("Delete product error:", error);
+    setNotice(error.message || "Failed to delete product.");
+  }
+};
 
   const exportProducts = () => {
     const headers = [
-      "Product Name",
-      "SKU",
-      "Category",
-      "Unit",
-      "Price (Rs.)",
-      "Stock",
-      "Status",
-    ];
+  "Product ID",
+  "Product Name",
+  "Category",
+  "Unit",
+  "Price (Rs.)",
+  "Stock",
+  "Status",
+];
 
     const rows = filteredProducts.map((product) => [
-      product.name,
-      product.sku,
-      product.category,
-      product.unit,
-      product.price,
-      product.stock,
-      getStatus(product.stock),
-    ]);
+  product.product_code,
+  product.name,
+  product.category,
+  product.unit,
+  product.price,
+  product.stock,
+  getStatus(product.stock),
+]);
 
     const csv = [headers, ...rows]
       .map((row) =>
@@ -411,67 +526,80 @@ export default function ProductManagement({ onNavigate, onLogout }) {
     setNotice("Products exported successfully.");
   };
 
-  const addCategory = () => {
-    const name = newCategory.trim();
+  const addCategory = async () => {
+  const name = newCategory.trim();
 
-    if (!name) return;
+  if (!name) {
+    setNotice("Please enter a category name.");
+    return;
+  }
 
-    if (
-      categories.some(
-        (category) => category.toLowerCase() === name.toLowerCase()
-      )
-    ) {
-      setNotice("This category already exists.");
-      return;
-    }
+  if (
+    categories.some(
+      (category) => category.toLowerCase() === name.toLowerCase()
+    )
+  ) {
+    setNotice("This category already exists.");
+    return;
+  }
 
-    setCategories((previous) => [...previous, name]);
+  try {
+    const data = await apiRequest(`${API_URL}/categories`, {
+      method: "POST",
+      body: JSON.stringify({
+        category_name: name,
+      }),
+    });
+
+    setCategories((previous) => [
+      ...previous,
+      data.category.category_name,
+    ]);
+
     setNewCategory("");
     setNotice("Category added successfully.");
-  };
+  } catch (error) {
+    console.error("Add category error:", error);
+    setNotice(error.message || "Failed to add category.");
+  }
+};
 
-  const toggleProduct = (id) => {
-    setSelectedIds((previous) =>
-      previous.includes(id)
-        ? previous.filter((item) => item !== id)
-        : [...previous, id]
+  const deleteSelected = async () => {
+  if (selectedIds.length === 0) return;
+
+  if (
+    !window.confirm(
+      `Delete ${selectedIds.length} selected products?`
+    )
+  ) {
+    return;
+  }
+
+  try {
+    await Promise.all(
+      selectedIds.map((id) =>
+        apiRequest(`${API_URL}/${id}`, {
+          method: "DELETE",
+        })
+      )
     );
-  };
-
-  const toggleAllVisible = () => {
-    const allSelected = visibleProducts.every((product) =>
-      selectedIds.includes(product.id)
-    );
-
-    if (allSelected) {
-      setSelectedIds((previous) =>
-        previous.filter(
-          (id) => !visibleProducts.some((product) => product.id === id)
-        )
-      );
-    } else {
-      setSelectedIds((previous) => [
-        ...new Set([
-          ...previous,
-          ...visibleProducts.map((product) => product.id),
-        ]),
-      ]);
-    }
-  };
-
-  const deleteSelected = () => {
-    if (selectedIds.length === 0) return;
-
-    if (!window.confirm(`Delete ${selectedIds.length} selected products?`))
-      return;
 
     setProducts((previous) =>
-      previous.filter((product) => !selectedIds.includes(product.id))
+      previous.filter(
+        (product) => !selectedIds.includes(product.id)
+      )
     );
 
     setSelectedIds([]);
-    setNotice("Selected products deleted.");
-  };
+    setNotice("Selected products deleted successfully.");
+  } catch (error) {
+    console.error("Delete selected products error:", error);
+    setNotice(
+      error.message ||
+        "Some products could not be deleted. Please refresh the page."
+    );
+  }
+};
 
   return (
     <div className="sh-page pm-app">
@@ -586,18 +714,6 @@ export default function ProductManagement({ onNavigate, onLogout }) {
           </div>
 
           <div className="pm-header-actions">
-            <label className="pm-global-search">
-              <input
-                value={globalSearch}
-                onChange={(event) => {
-                  setGlobalSearch(event.target.value);
-                  setPage(1);
-                }}
-                placeholder="Search anything ..."
-                aria-label="Search all products"
-              />
-              <span>⌕</span>
-            </label>
 
             <div className="pm-notification-wrap">
               <button
@@ -609,21 +725,35 @@ export default function ProductManagement({ onNavigate, onLogout }) {
                   setShowNotifications((current) => !current)
                 }
               >
-                <AlertCircle size={19} />
-                <span>4</span>
+                <Bell size={19} />
+                <span>{criticalProducts.length}</span>
               </button>
 
               {showNotifications && (
                 <div className="pm-notification-pop">
                   <strong>Notifications</strong>
-                  <p>3 products have critical stock.</p>
-                  <p>5 products are expiring soon.</p>
-                  <p>2 purchase orders pending.</p>
+                  {criticalProducts.length === 0 ? (
+  <p>No critical stock alerts.</p>
+) : (
+  criticalProducts.map((product) => (
+    <p key={product.id}>
+      {product.stock === 0
+        ? `${product.name} is out of stock!`
+        : `${product.name} has only ${product.stock} left!`}
+    </p>
+  ))
+)}
                 </div>
               )}
             </div>
 
-            <div className="pm-date">October 21, 2026</div>
+            <div className="pm-date">
+  {new Date().toLocaleDateString("en-LK", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  })}
+</div>
           </div>
         </header>
 
@@ -637,11 +767,9 @@ export default function ProductManagement({ onNavigate, onLogout }) {
     </div>
 
     <div className="pm-stat-content">
-      <strong>Today’s Sales</strong>
-      <h2>236</h2>
-      <p>
-        <span className="green-text">12</span> New this month
-      </p>
+      <strong>Today's Sales Revenue</strong>
+      <h2>—</h2>
+      <p>Total revenue from all products today</p>
     </div>
   </div>
 
@@ -652,11 +780,9 @@ export default function ProductManagement({ onNavigate, onLogout }) {
     </div>
 
     <div className="pm-stat-content">
-      <strong>Action Products</strong>
+      <strong>Total Products</strong>
       <h2>{products.length}</h2>
-      <p>
-        <span className="green-text">14%</span> of total
-      </p>
+      <p>Products currently added to the system</p>
     </div>
   </div>
 
@@ -669,7 +795,7 @@ export default function ProductManagement({ onNavigate, onLogout }) {
     <div className="pm-stat-content">
       <strong>Low Stock Items</strong>
       <h2>{lowStockCount}</h2>
-      <p className="orange-text">Need Attention</p>
+      <p className="orange-text">Stock quantity: 1–40 units</p>
     </div>
   </div>
 
@@ -682,7 +808,7 @@ export default function ProductManagement({ onNavigate, onLogout }) {
     <div className="pm-stat-content">
       <strong>Out of Stock</strong>
       <h2>{outOfStockCount}</h2>
-      <p className="red-text">Urgent restock</p>
+      <p className="red-text">Stock quantity: 0 units</p>
     </div>
   </div>
 
@@ -694,15 +820,6 @@ export default function ProductManagement({ onNavigate, onLogout }) {
           <aside className="pm-category-panel">
             <div className="pm-category-header">
               <h3>Categories</h3>
-
-              <button
-                type="button"
-                className="pm-square-btn"
-                title="Add category"
-                onClick={() => setShowCategories(!showCategories)}
-              >
-                +
-              </button>
             </div>
 
             {showCategories && (
@@ -880,7 +997,7 @@ export default function ProductManagement({ onNavigate, onLogout }) {
                   <tr>
                     
                     <th>Products</th>
-                    <th>SKU</th>
+                    <th>Product ID</th>
                     <th>Category</th>
                     <th>Unit</th>
                     <th>Price (Rs.)</th>
@@ -891,21 +1008,36 @@ export default function ProductManagement({ onNavigate, onLogout }) {
                 </thead>
 
                 <tbody>
-                  {visibleProducts.map((product) => (
+                  {loading ? (
+                      <tr>
+                        <td colSpan="8" className="pm-empty">
+                          Loading products...
+                        </td>
+                      </tr>
+                    ) : (
+                 visibleProducts.map((product) => (
                     <tr key={product.id}>
                       <td className="pm-product-cell">
-  <div className="pm-product-info">
-    <img
-      src={product.image}
-      alt={product.name}
-      className="pm-product-image"
-    />
-    <span className="pm-product-name">{product.name}</span>
+                        <div className="pm-product-info">
+                            {product.image ? (
+  <img
+    src={product.image}
+    alt={product.name}
+    className="pm-product-image"
+  />
+) : (
+  <div className="pm-product-image pm-no-image">
+    No image
   </div>
-</td>
+)}
+                               <span className="pm-product-name">{product.name}</span>
+                         </div>
+                       </td>
 
-                      <td className="pm-product-name">{product.name}</td>
-                      <td className="pm-small-cell">{product.sku}</td>
+                            {/* Product ID */}
+                      <td className="pm-small-cell pm-product-id">
+                          {product.product_code}
+                      </td>
 
                       <td>
                         <span
@@ -938,48 +1070,39 @@ export default function ProductManagement({ onNavigate, onLogout }) {
                       </td>
 
                        <td>
-  <div className="pm-row-actions">
+                          <div className="pm-row-actions">
 
-    {/* Edit Product */}
-    <button
-      type="button"
-      className="pm-action-btn edit"
-      title="Edit product"
-      aria-label={`Edit ${product.name}`}
-      onClick={() => openEditModal(product)}
-    >
-      <Pencil size={17} />
-    </button>
+                      {/* Edit Product */}
+                               <button
+                                   type="button"
+                                   className="pm-action-btn edit"
+                                   title="Edit product"
+                                   aria-label={`Edit ${product.name}`}
+                                   onClick={() => openEditModal(product)}
+                                >
+                                  <Pencil size={17} />
+                               </button>
 
-    {/* Delete Product */}
-    <button
-      type="button"
-      className="pm-action-btn delete"
-      title="Delete product"
-      aria-label={`Delete ${product.name}`}
-      onClick={() => handleDelete(product)}
-    >
-      <Trash2 size={17} />
-    </button>
+                     {/* Delete Product */}
+                             <button
+                               type="button"
+                               className="pm-action-btn delete"
+                               title="Delete product"
+                               aria-label={`Delete ${product.name}`}
+                               onClick={() => handleDelete(product)}
+                             >
+                               <Trash2 size={17} />
+                             </button>
 
-    {/* More Options */}
-    <button
-      type="button"
-      className="pm-action-btn more"
-      title="More options"
-      onClick={() => openEditModal(product)}
-    >
-      <MoreHorizontal size={19} />
-    </button>
+                           </div>
+                         </td>
+                       </tr>
+                ))
+                 )}
 
-  </div>
-</td>
-                    </tr>
-                  ))}
-
-                  {visibleProducts.length === 0 && (
+                  {!loading && visibleProducts.length === 0 && (
                     <tr>
-                      <td colSpan="9" className="pm-empty">
+                      <td colSpan="8" className="pm-empty">
                         No products found. Try a different search or category.
                       </td>
                     </tr>
@@ -991,15 +1114,17 @@ export default function ProductManagement({ onNavigate, onLogout }) {
             {/* Pagination */}
             <footer className="pm-table-footer">
               <div className="pm-pagination-info">
-                Showing{" "}
-                {filteredProducts.length === 0 ? 0 : startIndex + 1} to{" "}
-                {Math.min(
-                  startIndex + pageSize,
-                  filteredProducts.length
-                )}{" "}
-                of {filteredProducts.length} products
+                <span>
+                  Showing {filteredProducts.length === 0 ? 0 : startIndex + 1} to{" "}
+                  {Math.min(startIndex + pageSize, filteredProducts.length)}{" "}
+                  of {filteredProducts.length} products
+                </span>
 
+                <label className="pm-page-size-label" htmlFor="pm-page-size">
+                  Products per page
+                </label>
                 <select
+                  id="pm-page-size"
                   className="pm-page-size"
                   value={pageSize}
                   aria-label="Products per page"
@@ -1114,16 +1239,29 @@ export default function ProductManagement({ onNavigate, onLogout }) {
                 </label>
 
                 <label>
-                  SKU *
-                  <input
-                    required
-                    value={form.sku}
-                    onChange={(event) =>
-                      setForm({ ...form, sku: event.target.value })
-                    }
-                    placeholder="e.g. PRD011"
-                  />
-                </label>
+  Product Image
+  <select
+    value={form.image}
+    onChange={(event) =>
+      setForm({
+        ...form,
+        image: event.target.value,
+      })
+    }
+  >
+    <option value="">No image</option>
+    <option value={sambaRice}>Rice</option>
+    <option value={freshMilk}>Fresh Milk</option>
+    <option value={whiteSugar}>Sugar</option>
+    <option value={cookingOil}>Cooking Oil</option>
+    <option value={teaBags}>Tea</option>
+    <option value={primaNoodles}>Noodles</option>
+    <option value={salt}>Salt</option>
+    <option value={surfExcel}>Surf Excel</option>
+    <option value={marieBiscuits}>Biscuits</option>
+    <option value={milk500mlImage}>Milk 500ml</option>
+  </select>
+</label>
 
                 <label>
                   Category *

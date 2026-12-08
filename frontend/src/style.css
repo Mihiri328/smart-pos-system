@@ -2514,6 +2514,29 @@ button, input { font: inherit; }
   cursor: pointer;
 }
 
+/* Keep card descriptions inside the card */
+.pm-stat-content {
+  min-width: 0;
+  flex: 1;
+}
+
+.pm-stat-content p {
+  white-space: normal;
+  overflow-wrap: break-word;
+  word-break: normal;
+  line-height: 1.4;
+  margin-top: 6px;
+}
+
+/* Product ID column */
+.pm-product-id {
+  width: 100px;
+  min-width: 100px;
+  white-space: nowrap;
+  color: #030405;
+  font-size: 13px;
+  font-weight: 500;
+}
 /* Large Screens */
 
 @media (min-width: 1600px) {
@@ -2689,6 +2712,7 @@ button, input { font: inherit; }
     grid-template-columns: 1fr;
   }
 }
+
 
 
 

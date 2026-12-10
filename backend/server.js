@@ -113,6 +113,7 @@ app.use("/api/reports", reportsRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/products", productRoutes);
 app.use("/api/inventory", inventoryRoutes);
+app.use("/api/suppliers", require("./src/routes/supplierRoutes"));
 
 // Handle unknown endpoints
 app.use((req, res) => {

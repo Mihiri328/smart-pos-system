@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   LayoutDashboard,
   ShoppingCart,
@@ -15,7 +15,6 @@ import {
   X,
   Search,
   Bell,
-  CalendarDays,
   Filter,
   Plus,
   FileText,
@@ -24,64 +23,7 @@ import {
 
 import logo from "../img/Dark logo.jpeg";
 
-const initialSuppliers = [
-  {
-    id: 1,
-    initials: "LB",
-    company: "Lanka Beverages PLC",
-    contact: "Manish Perera",
-    phone: "0712345678",
-    email: "orders@lankabev.lk",
-    balance: 145000,
-    due: "Due in 3 days",
-    status: "Active",
-  },
-  {
-    id: 2,
-    initials: "MF",
-    company: "Milo Foods Distributors",
-    contact: "Saman Kumara",
-    phone: "0114567890",
-    email: "saman@milofoods.com",
-    balance: 82450,
-    due: "Paid on May 15",
-    status: "Active",
-  },
-  {
-    id: 3,
-    initials: "LB",
-    company: "Lanka Beverages PLC",
-    contact: "Manish Perera",
-    phone: "0712345678",
-    email: "orders@lankabev.lk",
-    balance: 145000,
-    due: "Due in 3 days",
-    status: "On hold",
-  },
-  {
-    id: 4,
-    initials: "MF",
-    company: "Milo Foods Distributors",
-    contact: "Saman Kumara",
-    phone: "0114567890",
-    email: "saman@milofoods.com",
-    balance: 145000,
-    due: "Due in 3 days",
-    status: "Active",
-  },
-  ...Array.from({ length: 6 }, (_, i) => ({
-    id: i + 5,
-    initials: i % 2 === 0 ? "LB" : "MF",
-    company:
-      i % 2 === 0 ? "Lanka Beverages PLC" : "Milo Foods Distributors",
-    contact: i % 2 === 0 ? "Manish Perera" : "Saman Kumara",
-    phone: i % 2 === 0 ? "0712345678" : "0114567890",
-    email: i % 2 === 0 ? "orders@lankabev.lk" : "saman@milofoods.com",
-    balance: 145000,
-    due: "Due in 3 days",
-    status: "Active",
-  })),
-];
+
 
 const money = (amount) =>
   Number(amount).toLocaleString("en-US", {
@@ -107,7 +49,14 @@ export default function SupplierManagement({
   currentPage = "suppliers",
   onLogout,
 }) {
-  const [suppliers, setSuppliers] = useState(initialSuppliers);
+  const [suppliers, setSuppliers] = useState([]);
+const [loading, setLoading] = useState(true);
+
+const [summary, setSummary] = useState({
+  totalSuppliers: 0,
+  activeSuppliers: 0,
+  upcomingDeliveries: 0,
+});
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("All");
   const [page, setPage] = useState(1);
@@ -124,6 +73,74 @@ export default function SupplierManagement({
     balance: "0",
   });
 
+  useEffect(() => {
+  const fetchSuppliers = async () => {
+    try {
+      const response = await fetch("http://localhost:5000/api/suppliers");
+
+      if (!response.ok) {
+        throw new Error("Failed to fetch suppliers.");
+      }
+
+      const data = await response.json();
+
+      
+const formattedSuppliers = data.map((supplier) => {
+  const balance = Number(supplier.balance ?? 0);
+
+  return {
+    ...supplier,
+
+    initials: supplier.company
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((word) => word[0]?.toUpperCase())
+      .join(""),
+
+    balance,
+
+    due:
+      balance > 0
+        ? "Outstanding"
+        : "No outstanding balance",
+  };
+});
+
+
+      setSuppliers(formattedSuppliers);
+
+    } catch (error) {
+      console.error("Fetch suppliers error:", error);
+      showNotice("Unable to load suppliers.");
+
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fetchSummary = async () => {
+    try {
+      const response = await fetch(
+        "http://localhost:5000/api/suppliers/summary"
+      );
+
+      if (!response.ok) {
+        throw new Error("Failed to fetch supplier summary.");
+      }
+
+      const data = await response.json();
+
+      setSummary(data);
+
+    } catch (error) {
+      console.error("Fetch supplier summary error:", error);
+    }
+  };
+
+  fetchSuppliers();
+  fetchSummary();
+}, []);
   const filteredSuppliers = useMemo(() => {
     return suppliers.filter((supplier) => {
       const text =
@@ -157,37 +174,75 @@ export default function SupplierManagement({
     setTimeout(() => setNotice(""), duration);
   }
 
-  function addSupplier(event) {
-    event.preventDefault();
+  
+async function addSupplier(event) {
+  event.preventDefault();
+
+  try {
+    const response = await fetch("http://localhost:5000/api/suppliers", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+  company: newSupplier.company,
+  contact: newSupplier.contact,
+  phone: newSupplier.phone,
+  email: newSupplier.email,
+  outstanding_balance: Number(newSupplier.balance || 0),
+}),
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || "Failed to add supplier.");
+    }
 
     const supplier = {
-      ...newSupplier,
-      id: Date.now(),
-      initials: newSupplier.company
+      ...data.supplier,
+      initials: data.supplier.company
         .trim()
         .split(/\s+/)
         .slice(0, 2)
         .map((word) => word[0]?.toUpperCase())
         .join(""),
-      balance: Number(newSupplier.balance) || 0,
-      due: "New supplier",
-      status: "Active",
+      balance: Number(data.supplier.balance ?? 0),
+due:
+  Number(data.supplier.balance ?? 0) > 0
+    ? "Outstanding"
+    : "No outstanding balance",
     };
 
     setSuppliers((current) => [supplier, ...current]);
+
+    // Refresh supplier summary
+    const summaryResponse = await fetch(
+      "http://localhost:5000/api/suppliers/summary"
+    );
+
+    if (summaryResponse.ok) {
+      const summaryData = await summaryResponse.json();
+      setSummary(summaryData);
+    }
 
     setNewSupplier({
       company: "",
       contact: "",
       phone: "",
       email: "",
-      balance: "0",
+      balance: "",
     });
 
     setPage(1);
     setShowModal(false);
     showNotice("Supplier added successfully!");
+  } catch (error) {
+    console.error("Error adding supplier:", error);
+    showNotice(error.message || "Unable to add supplier.");
   }
+}
+
 
   function handleNavigation(item) {
     setMobileMenu(false);
@@ -319,61 +374,70 @@ export default function SupplierManagement({
             <span>4</span>
           </button>
 
-          <div className="date-display">
-            <span>2026/ 09 / 13</span>
-            <CalendarDays size={19} />
-          </div>
+          
         </header>
 
         {notice && <div className="supplier-toast">{notice}</div>}
 
-        <section className="summary-grid">
-          <article className="summary-card">
-            <div className="summary-top">
-              <div className="summary-icon blue">
-                <FileText size={21} />
-              </div>
-              <span className="green-text">12.5%</span>
-            </div>
-            <p>Total Accounts Payable</p>
-            <h2>Rs. {money(totalPayable)}</h2>
-          </article>
+        
 
-          <article className="summary-card">
-            <div className="summary-top">
-              <div className="summary-icon green">
-                <Users size={21} />
-              </div>
-              <span className="green-text">2 New</span>
-            </div>
-            <p>Active Suppliers</p>
-            <h2>
-              {suppliers.filter((s) => s.status === "Active").length + 38}
-            </h2>
-          </article>
 
-          <article className="summary-card">
-            <div className="summary-top">
-              <div className="summary-icon red">
-                <Truck size={21} />
-              </div>
-              <span className="red-text">! &nbsp;5 Pending</span>
-            </div>
-            <p>Pending Deliveries</p>
-            <h2>12</h2>
-          </article>
 
-          <article className="summary-card">
-            <div className="summary-top">
-              <div className="summary-icon red">
-                <ClipboardList size={21} />
-              </div>
-              <span className="red-text">Overdue</span>
-            </div>
-            <p>Overdue Invoices</p>
-            <h2>Rs. 124,000.00</h2>
-          </article>
-        </section>
+{/* Summary cards */}
+<section className="summary-grid">
+
+  {/* Outstanding Supplier Payments */}
+  <div className="summary-card">
+    <div className="summary-icon blue">
+      <FileText size={21} />
+    </div>
+
+    <div className="summary-info">
+      <strong>Unpaid Supplier Payments</strong>
+      <h2>Rs. {money(totalPayable)}</h2>
+      <p className="summary-description">
+        Total amount still owed to suppliers.
+      </p>
+    </div>
+  </div>
+
+  {/* Active Suppliers */}
+  <div className="summary-card">
+    <div className="summary-icon green">
+      <Users size={21} />
+    </div>
+
+    <div className="summary-info">
+      <strong>Current Suppliers</strong>
+      <h2>
+        {summary.activeSuppliers}
+      </h2>
+      <p className="summary-description">
+        Number of suppliers currently available.
+      </p>
+    </div>
+  </div>
+
+  {/* Pending Deliveries */}
+  <div className="summary-card">
+    <div className="summary-icon red">
+      <Truck size={21} />
+    </div>
+
+    <div className="summary-info">
+      <strong>Upcoming Deliveries</strong>
+      <h2>{summary.upcomingDeliveries}</h2>
+      <p className="summary-description">
+        Deliveries not yet received.
+      </p>
+    </div>
+  </div>
+
+ 
+
+</section>
+
+
 
         <section className="supplier-content">
           <div className="directory-panel">
@@ -438,17 +502,13 @@ export default function SupplierManagement({
                 <thead>
                   <tr>
                     <th>
-                      COMPANY &amp;
-                      <br />
-                      CONTACT
+                      	Supplier Details
                     </th>
-                    <th>COMMUNICATION</th>
+                    <th>Contact Information</th>
                     <th>
-                      PAYABLE
-                      <br />
-                      BALANCE
+                      Outstanding Balance
                     </th>
-                    <th>Status</th>
+                    <th>Supplier Status</th>
                   </tr>
                 </thead>
 
@@ -480,7 +540,7 @@ export default function SupplierManagement({
                           <strong>Rs. {money(supplier.balance)}</strong>
                           <span
                             className={
-                              supplier.due.startsWith("Due")
+                              Number(supplier.balance) > 0
                                 ? "due-red"
                                 : "due-green"
                             }
@@ -560,17 +620,19 @@ export default function SupplierManagement({
           </div>
 
           <aside className="grn-panel">
-            <div className="grn-heading">
-              <h3>Recent GRNs</h3>
-              <button
-                type="button"
-                onClick={() =>
-                  showNotice("All GRNs view is not connected yet.")
-                }
-              >
-                View All
-              </button>
-            </div>
+            
+<div className="grn-heading">
+  <h3>Recent Stock Receipts</h3>
+  <button
+    type="button"
+    onClick={() =>
+      showNotice("All stock receipts view is not connected yet.")
+    }
+  >
+    View All
+  </button>
+</div>
+
 
             {[1, 2, 3].map((item) => (
               <article className="grn-card" key={item}>
@@ -677,7 +739,7 @@ export default function SupplierManagement({
               </label>
 
               <label>
-                Payable balance (Rs.)
+                Outstanding Balance (Rs.)
                 <input
                   type="number"
                   min="0"

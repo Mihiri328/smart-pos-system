@@ -757,7 +757,7 @@ const handleSave = async (event) => {
           </div>
         </header>
 
-        {/* Statistics */}
+        {/* Summary Cards */}
 <section className="pm-stats">
 
   {/* Today's Sales */}

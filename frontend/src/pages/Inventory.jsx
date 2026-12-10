@@ -1,5 +1,4 @@
-
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useState, useEffect } from "react";
 import {
   LayoutDashboard,
   ShoppingCart,
@@ -23,31 +22,133 @@ import {
   Pencil,
 
   AlertTriangle, 
-  PackageX
+  PackageX,
+   PackageCheck 
 } from "lucide-react";
 
 import logo from "../img/black logo.png";
 
+
 const initialItems = [
-  { id: "01", name: "Samba Rice (1kg)", category: "Grocery", sku: "SK000001", cost: 180, price: 220, stock: 75, status: "Active" },
-  { id: "02", name: "Kothmale fresh milk", category: "Beverages", sku: "SK010002", cost: 380, price: 450, stock: 50, status: "Reorder" },
-  { id: "03", name: "White Sugar", category: "Grocery", sku: "SK010003", cost: 230, price: 280, stock: 70, status: "Active" },
-  { id: "04", name: "Cooking oil (1L)", category: "Grocery", sku: "SK010004", cost: 550, price: 650, stock: 57, status: "Active" },
-  { id: "05", name: "Tea Bags (200g)", category: "Beverages", sku: "SK010005", cost: 450, price: 550, stock: 25, status: "Active" },
-  { id: "06", name: "Prima Noodles", category: "Grocery", sku: "SK010010", cost: 85, price: 120, stock: 10, status: "Low Stock" },
-  { id: "07", name: "Salt (400g)", category: "Grocery", sku: "SK010011", cost: 65, price: 100, stock: 10, status: "Low Stock" },
-  { id: "08", name: "Surf Excel (500g)", category: "Cleaning", sku: "SK010012", cost: 280, price: 390, stock: 33, status: "Active" },
-  { id: "09", name: "Chocolate Cream Biscuit", category: "Grocery", sku: "SK010006", cost: 90, price: 150, stock: 30, status: "Active" },
-  { id: "10", name: "Mineral Water", category: "Beverages", sku: "SK010007", cost: 80, price: 120, stock: 0, status: "Out of Stock" },
-  { id: "11", name: "Shampoo (180ml)", category: "Personal Care", sku: "SK010008", cost: 350, price: 450, stock: 42, status: "Active" },
-  { id: "12", name: "Dishwash Liquid", category: "Cleaning", sku: "SK010009", cost: 180, price: 250, stock: 8, status: "Low Stock" },
+  {
+    id: 1,
+    productId: "PRD0001",
+    name: "Samba Rice (1kg)",
+    category: "Grains & Rice",
+    cost: 180,
+    price: 220,
+    stock: 50,
+    status: "Active",
+  },
+  {
+    id: 2,
+    productId: "PRD0002",
+    name: "Kothmale fresh milk",
+    category: "Daily Products",
+    cost: 380,
+    price: 450,
+    stock: 40,
+    status: "Reorder",
+  },
+  {
+    id: 3,
+    productId: "PRD0003",
+    name: "White Sugar",
+    category: "Grains & Rice",
+    cost: 230,
+    price: 280,
+    stock: 100,
+    status: "Active",
+  },
+  {
+    id: 4,
+    productId: "PRD0004",
+    name: "Cooking oil (1L)",
+    category: "Daily Products",
+    cost: 550,
+    price: 650,
+    stock: 10,
+    status: "Active",
+  },
+  {
+    id: 5,
+    productId: "PRD0005",
+    name: "Tea Bags (200g)",
+    category: "Daily Products",
+    cost: 450,
+    price: 550,
+    stock: 200,
+    status: "Active",
+  },
+  {
+    id: 6,
+    productId: "PRD0006",
+    name: "Prima Noodles",
+    category: "Snacks",
+    cost: 85,
+    price: 120,
+    stock: 0,
+    status: "Low Stock",
+  },
+  {
+    id: 7,
+    productId: "PRD0007",
+    name: "Salt (400g)",
+    category: "Spices & Masala",
+    cost: 65,
+    price: 100,
+    stock: 120,
+    status: "Low Stock",
+  },
+  {
+    id: 8,
+    productId: "PRD0008",
+    name: "Surf Excel (500g)",
+    category: "Cleaning Items",
+    cost: 280,
+    price: 390,
+    stock: 87,
+    status: "Active",
+  },
+  {
+    id: 9,
+    productId: "PRD0009",
+    name: "Marie Biscuits",
+    category: "Snacks",
+    cost: 90,
+    price: 150,
+    stock: 75,
+    status: "Active",
+  },
+  {
+    id: 10,
+    productId: "PRD00010",
+    name: "Fresh Milk 500ml",
+    category: "Daily Products",
+    cost: 200,
+    price: 280,
+    stock: 5,
+    status: "Low Stock",
+  },
+];
+
+const inventoryCategories = [
+  "Grains & Rice",
+  "Beverages",
+  "Snacks",
+  "Daily Products",
+  "HouseHold",
+  "Personal Care",
+  "Spices & Masala",
+  "Cleaning Items",
+  "Other Items",
 ];
 
 const navItems = [
   { label: "Dashboard", icon: LayoutDashboard, page: "dashboard" },
   { label: "POS Billing", icon: ShoppingCart, page: "billing" },
   { label: "Products Management", icon: Package, page: "products" },
-  { label: "Inventory", icon: Warehouse, page: "inventory", count: 5 },
+  { label: "Inventory", icon: Warehouse, page: "inventory" },
   { label: "Suppliers Management", icon: Truck, page: "suppliers" },
   { label: "Purchase Orders", icon: ClipboardList, page: "purchase_orders" },
   { label: "Customer Management", icon: Users, page: "customers" },
@@ -62,20 +163,26 @@ const money = (value) =>
     maximumFractionDigits: 2,
   });
 
+
 function getStatus(item) {
-  if (item.stock === 0) return "Out of Stock";
-  if (item.status === "Reorder") return "Reorder";
-  if (item.stock <= 10) return "Low Stock";
+  if (Number(item.stock) <= 0) return "Out of Stock";
+  if (Number(item.stock) <= 40) return "Low Stock";
   return "Active";
 }
+
 
 function StockBar({ stock }) {
   const width = Math.min(100, Math.max(0, stock));
 
-  let color = "#10b735";
-  if (stock === 0) color = "#ef4035";
-  else if (stock <= 15) color = "#ff991c";
-  else if (stock <= 35) color = "#f1b52d";
+  
+let color = "#10b735";
+
+if (stock === 0) {
+  color = "#ef4035";
+} else if (stock <= 40) {
+  color = "#ff991c";
+}
+
 
   return (
     <div className="inv-stock-track" title={`${stock} items in stock`}>
@@ -87,116 +194,187 @@ function StockBar({ stock }) {
   );
 }
 
-function PieChart() {
-  return (
-    <svg
-      className="inv-pie-svg"
-      viewBox="0 0 190 115"
-      role="img"
-      aria-label="Top selling items and stock categories pie chart"
-    >
-      <path d="M56 58 L56 7 A51 51 0 0 1 104 75 Z" fill="#397cc1" stroke="#fff" />
-      <path d="M56 58 L104 75 A51 51 0 0 1 25 94 Z" fill="#f4772d" stroke="#fff" />
-      <path d="M56 58 L25 94 A51 51 0 0 1 11 36 Z" fill="#999" stroke="#fff" />
-      <path d="M56 58 L11 36 A51 51 0 0 1 29 15 Z" fill="#ffb52b" stroke="#fff" />
-      <path d="M56 58 L29 15 A51 51 0 0 1 56 7 Z" fill="#d7d7d7" stroke="#fff" />
+const categoryColors = [
+  "#397cc1",
+  "#f4772d",
+  "#ffb52b",
+  "#20a66b",
+  "#9b6bd3",
+  "#e45d85",
+  "#28a6a6",
+  "#8b95a5",
+  "#64748b",
+];
 
-      {[
-        ["#397cc1", "Top Selling"],
-        ["#f4772d", "Snacks"],
-        ["#ffb52b", "Grocery"],
-        ["#999", "Low Stock"],
-      ].map(([color, label], i) => (
-        <g key={label}>
-          <rect x="120" y={20 + i * 17} width="9" height="9" fill={color} />
-          <text x="134" y={28 + i * 17} fontSize="9" fill="#111">
-            {label}
-          </text>
-        </g>
-      ))}
-    </svg>
+function CategoryDonutChart({ title, data, unit, note }) {
+  const total = data.reduce((sum, item) => sum + item.value, 0);
+
+  let currentPercentage = 0;
+
+  const segments = data.map((item) => {
+    const start = currentPercentage;
+    const percentage = total > 0 ? (item.value / total) * 100 : 0;
+    currentPercentage += percentage;
+
+    return `${item.color} ${start}% ${currentPercentage}%`;
+  });
+
+  const chartBackground =
+    total > 0
+      ? `conic-gradient(${segments.join(", ")})`
+      : "#e9edf4";
+
+  return (
+    <div className="inv-category-chart">
+      <h4>{title}</h4>
+
+      <div className="inv-donut-wrap">
+        <div
+          className="inv-donut"
+          style={{ background: chartBackground }}
+          role="img"
+          aria-label={`${title}. Total ${total} ${unit}.`}
+        >
+          <div className="inv-donut-center">
+            <strong>{total}</strong>
+            <span>{unit}</span>
+          </div>
+        </div>
+      </div>
+
+      <div className="inv-category-legend">
+        {data.map((item) => (
+          <div className="inv-legend-item" key={item.name}>
+            <span
+              className="inv-legend-dot"
+              style={{ background: item.color }}
+            />
+
+            <span className="inv-legend-name" title={item.name}>
+              {item.name}
+            </span>
+
+            <strong>{item.value}</strong>
+          </div>
+        ))}
+      </div>
+
+      {note && <p className="inv-chart-note">{note}</p>}
+    </div>
   );
 }
 
-function TrendChart() {
+function MonthlySalesStackedChart({ data }) {
+ const chartMax = Math.ceil(
+  Math.max(
+    0,
+    ...data.map((item) =>
+      item.values.reduce((total, value) => total + value, 0)
+    )
+  ) / 1000
+) * 1000 || 1000;
+
+const yAxisLabels = [
+  chartMax,
+  chartMax * 0.75,
+  chartMax * 0.5,
+  chartMax * 0.25,
+  0,
+];
+
   return (
-    <svg
-      className="inv-trend-svg"
-      viewBox="0 0 250 150"
-      role="img"
-      aria-label="Stock value trend from January to November"
-    >
-      {[20, 42, 64, 86, 108].map((y) => (
-        <line
-          key={y}
-          x1="37"
-          y1={y}
-          x2="237"
-          y2={y}
-          stroke="#d7dce2"
-          strokeDasharray="3 3"
-        />
-      ))}
+    <div className="inv-monthly-chart">
+      <div className="inv-monthly-chart-header">
+        <div>
+          <h3>Monthly Sales by Category</h3>
+          <p>Compare monthly sales amounts across all categories.</p>
+        </div>
+        <span className="inv-chart-unit">Sales Amount (Rs.)</span>
+      </div>
 
-      {[37, 77, 117, 157, 197, 237].map((x) => (
-        <line
-          key={x}
-          x1={x}
-          y1="15"
-          x2={x}
-          y2="110"
-          stroke="#e5e8ec"
-          strokeDasharray="2 3"
-        />
-      ))}
+      <div className="inv-stacked-chart">
+        <div className="inv-y-axis">
+          {yAxisLabels.map((value) => (
+            <span key={value}>{value}</span>
+          ))}
+        </div>
 
-      {[1200, 900, 600, 300, 0].map((v, i) => (
-        <text
-          key={v}
-          x="29"
-          y={23 + i * 22}
-          fontSize="9"
-          textAnchor="end"
-          fill="#444"
-        >
-          {v}
-        </text>
-      ))}
+        <div className="inv-chart-main">
+          <div className="inv-chart-grid-lines">
+            {yAxisLabels.map((value) => (
+              <div key={value} />
+            ))}
+          </div>
 
-      <path
-        d="M37 108 C52 96 60 88 77 82 S105 105 117 92 S142 51 157 55 S181 79 197 65 S223 39 237 25 L237 110 L37 110 Z"
-        fill="#6ca9ef"
-        fillOpacity=".28"
-      />
+          <div className="inv-month-columns">
+            {data.map((monthData) => {
+              const total = monthData.values.reduce(
+                (sum, value) => sum + value,
+                0
+              );
 
-      <path
-        d="M37 108 C52 96 60 88 77 82 S105 105 117 92 S142 51 157 55 S181 79 197 65 S223 39 237 25"
-        fill="none"
-        stroke="#2477d4"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-      />
+              return (
+                <div className="inv-month-column" key={monthData.month}>
+                  <div className="inv-stacked-bar-wrap">
+                    <div
+                      className="inv-stacked-bar"
+                      style={{
+                        height: `${(total / chartMax) * 100}%`,
+                      }}
+                      title={`${monthData.month}: ${total} units sold`}
+                    >
+                      {monthData.values.map((value, index) => (
+                        <div
+                          key={inventoryCategories[index]}
+                          className="inv-stacked-segment"
+                          style={{
+                            height: `${(value / total) * 100}%`,
+                            background: categoryColors[index],
+                          }}
+                          title={`${inventoryCategories[index]}: ${value} units`}
+                        />
+                      ))}
+                    </div>
+                  </div>
 
-      {["Jan", "Mar", "May", "Jul", "Sep", "Nov"].map((month, i) => (
-        <text
-          key={month}
-          x={37 + i * 40}
-          y="127"
-          fontSize="10"
-          textAnchor="middle"
-          fill="#444"
-        >
-          {month}
-        </text>
-      ))}
-    </svg>
+                  <span className="inv-month-label">
+                    {monthData.month}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      <div className="inv-stacked-legend">
+        {inventoryCategories.map((category, index) => (
+          <div className="inv-stacked-legend-item" key={category}>
+            <span
+              className="inv-stacked-legend-dot"
+              style={{ background: categoryColors[index] }}
+            />
+            <span>{category}</span>
+          </div>
+        ))}
+      </div>
+
+      <div className="inv-chart-description">
+        <strong>Sales Performance Overview</strong>
+        <p>
+          Shows monthly sales quantities for all 9 product categories.
+          Each colour represents a category, making it easy to compare
+          sales performance and identify higher-selling categories.
+        </p>
+      </div>
+
+    </div>
   );
 }
-
 export default function Inventory({ onNavigate, onLogout }) {
-  const [items, setItems] = useState(initialItems);
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [globalSearch, setGlobalSearch] = useState("");
   const [filter, setFilter] = useState("All");
   const [sort, setSort] = useState({ key: "id", direction: "asc" });
   const [page, setPage] = useState(1);
@@ -207,28 +385,144 @@ export default function Inventory({ onNavigate, onLogout }) {
   const [reorderQuantity, setReorderQuantity] = useState("50");
   const [mobileMenu, setMobileMenu] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
+  const [salesCategoryData, setSalesCategoryData] = useState([]);
+const [monthlySalesData, setMonthlySalesData] = useState([]);
 
   const [form, setForm] = useState({
     name: "",
-    category: "Grocery",
-    sku: "",
+    category: "Grains & Rice",
     cost: "",
     price: "",
     stock: "",
   });
 
+  useEffect(() => {
+  const loadInventoryProducts = async () => {
+    try {
+      setLoading(true);
+
+      const response = await fetch("http://localhost:5000/api/inventory");
+
+      if (!response.ok) {
+        throw new Error("Failed to load products.");
+      }
+
+      const productsData = await response.json();
+
+      const inventoryProducts = productsData.map((product) => ({
+        id: product.id,
+        productId: product.product_code,
+        name: product.name,
+        category: product.category,
+        cost: Number(product.cost) || 0,
+        price: Number(product.price) || 0,
+        stock: Number(product.stock) || 0,
+        status:
+          Number(product.stock) === 0
+            ? "Out of Stock"
+            : Number(product.stock) <= 40
+            ? "Low Stock"
+            : "Active",
+      }));
+
+      setItems(inventoryProducts);
+    } catch (error) {
+      console.error("Inventory products loading error:", error);
+      setNotice("Failed to load products from database.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  loadInventoryProducts();
+},[]);
+
+useEffect(() => {
+  const fetchSalesAnalytics = async () => {
+    try {
+      const response = await fetch(
+        "http://localhost:5000/api/inventory/sales-analytics"
+      );
+
+      if (!response.ok) {
+        throw new Error("Failed to fetch sales analytics");
+      }
+
+      const result = await response.json();
+
+      if (result.success) {
+        const salesByCategory = result.data.salesByCategory || [];
+        const monthlySales = result.data.monthlySales || [];
+
+        // Sales by Category - Donut Chart
+        const formattedSalesCategory = salesByCategory.map((item) => {
+          const categoryIndex = inventoryCategories.indexOf(item.category);
+
+          return {
+            name: item.category,
+            value: Number(item.total_sales) || 0,
+            color: categoryColors[categoryIndex] || "#999999",
+          };
+        });
+
+        setSalesCategoryData(formattedSalesCategory);
+
+        // Monthly Sales - Stacked Bar Chart
+        const months = [...new Set(
+          monthlySales.map((item) => item.month)
+        )].sort();
+
+        const formattedMonthlySales = months.map((month) => {
+          const monthData = monthlySales.filter(
+            (item) => item.month === month
+          );
+
+          return {
+            month: new Date(`${month}-01T00:00:00`).toLocaleString(
+              "en-US",
+              { month: "short" }
+            ),
+
+            values: inventoryCategories.map((category) => {
+              const categoryData = monthData.find(
+                (item) => item.category === category
+              );
+
+              return Number(categoryData?.total_sales) || 0;
+            }),
+          };
+        });
+
+        setMonthlySalesData(formattedMonthlySales);
+      }
+    } catch (error) {
+      console.error("Sales analytics error:", error);
+    }
+  };
+
+  fetchSalesAnalytics();
+}, []);
+
+    // Product count for each category
+  const productCategoryData = inventoryCategories.map((category, index) => ({
+    name: category,
+    value: items.filter((item) => item.category === category).length,
+    color: categoryColors[index],
+  }));
+
+  
+
   const pageSize = 10;
 
   const filteredItems = useMemo(() => {
-    const query = `${search} ${globalSearch}`.trim().toLowerCase();
+    const query = search.trim().toLowerCase();
 
     let result = items.filter((item) => {
       const matchesSearch =
-        !query ||
-        item.name.toLowerCase().includes(query) ||
-        item.sku.toLowerCase().includes(query) ||
-        item.category.toLowerCase().includes(query) ||
-        item.id.toLowerCase().includes(query);
+  !query ||
+  item.name.toLowerCase().includes(query) ||
+  item.category.toLowerCase().includes(query) ||
+  item.productId.toLowerCase().includes(query);
 
       const status = getStatus(item);
 
@@ -257,7 +551,7 @@ export default function Inventory({ onNavigate, onLogout }) {
     });
 
     return result;
-  }, [items, search, globalSearch, filter, sort]);
+  }, [items, search, filter, sort]);
 
   const totalPages = Math.max(1, Math.ceil(filteredItems.length / pageSize));
   const currentPageNumber = Math.min(page, totalPages);
@@ -267,18 +561,15 @@ export default function Inventory({ onNavigate, onLogout }) {
     currentPageNumber * pageSize
   );
 
-  const lowStockCount = items.filter((item) =>
-    ["Low Stock", "Reorder"].includes(getStatus(item))
-  ).length;
+  const lowStockCount = items.filter(
+  (item) => Number(item.stock) > 0 && Number(item.stock) <= 40
+).length;
 
   const attentionCount = items.filter(
     (item) => getStatus(item) !== "Active"
   ).length;
 
-  const totalInventoryValue = items.reduce(
-    (total, item) => total + item.cost * item.stock,
-    0
-  );
+  
 
   function chooseNav(pageKey) {
     setMobileMenu(false);
@@ -302,25 +593,12 @@ export default function Inventory({ onNavigate, onLogout }) {
     }
   }
 
-  const openAdd = () => {
-    setEditingItem(null);
-    setForm({
-      name: "",
-      category: "Grocery",
-      sku: "",
-      cost: "",
-      price: "",
-      stock: "",
-    });
-    setModal("product");
-  };
 
   const openEdit = (item) => {
     setEditingItem(item);
     setForm({
       name: item.name,
       category: item.category,
-      sku: item.sku,
       cost: String(item.cost),
       price: String(item.price),
       stock: String(item.stock),
@@ -328,56 +606,58 @@ export default function Inventory({ onNavigate, onLogout }) {
     setModal("product");
   };
 
-  const saveProduct = (event) => {
-    event.preventDefault();
 
-    if (!form.name.trim() || !form.sku.trim()) {
-      setNotice("Enter a product name and SKU.");
-      return;
+const saveProduct = async (e) => {
+  e.preventDefault();
+
+  if (!editingItem) {
+    return;
+  }
+
+  try {
+    const response = await fetch(
+      `http://localhost:5000/api/inventory/${editingItem.id}`,
+      {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          cost: Number(form.cost),
+        }),
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || "Failed to update Unit Cost.");
     }
 
-    if (
-      items.some(
-        (item) =>
-          item.sku.toLowerCase() === form.sku.trim().toLowerCase() &&
-          item.id !== editingItem?.id
+    setItems((prevItems) =>
+      prevItems.map((item) =>
+        item.id === editingItem.id
+          ? {
+              ...item,
+              cost: Number(data.item.cost),
+            }
+          : item
       )
-    ) {
-      setNotice("This SKU already exists.");
-      return;
-    }
+    );
 
-    const stock = Math.max(0, Number(form.stock) || 0);
-
-    const product = {
-      ...form,
-      name: form.name.trim(),
-      sku: form.sku.trim(),
-      cost: Math.max(0, Number(form.cost) || 0),
-      price: Math.max(0, Number(form.price) || 0),
-      stock,
-      status: stock === 0 ? "Out of Stock" : "Active",
-    };
-
-    if (editingItem) {
-      setItems((previous) =>
-        previous.map((item) =>
-          item.id === editingItem.id ? { ...item, ...product } : item
-        )
-      );
-      setNotice("Product updated successfully.");
-    } else {
-      const newId = String(
-        Math.max(0, ...items.map((item) => Number(item.id))) + 1
-      ).padStart(2, "0");
-
-      setItems((previous) => [...previous, { ...product, id: newId }]);
-      setNotice("Product added successfully.");
-    }
-
+    setEditingItem(null);
     setModal("");
-  };
 
+    setNotice("Unit Cost updated successfully!");
+
+  } catch (error) {
+    console.error("Update Unit Cost error:", error);
+    setNotice(error.message);
+  }
+};
+
+
+  
   const toggleSort = (key) => {
     setSort((previous) => ({
       key,
@@ -397,10 +677,9 @@ export default function Inventory({ onNavigate, onLogout }) {
 
   const exportCSV = () => {
     const headers = [
-      "ID",
+      "Product ID",
       "Product Name",
       "Category",
-      "SKU",
       "Unit Cost",
       "Unit Price",
       "Current Stock",
@@ -408,10 +687,9 @@ export default function Inventory({ onNavigate, onLogout }) {
     ];
 
     const rows = filteredItems.map((item) => [
-      item.id,
+      item.productId,
       item.name,
       item.category,
-      item.sku,
       item.cost,
       item.price,
       item.stock,
@@ -451,7 +729,6 @@ export default function Inventory({ onNavigate, onLogout }) {
     setForm({
       name: "",
       category: "",
-      sku: "",
       cost: "",
       price: "",
       stock: "",
@@ -460,36 +737,73 @@ export default function Inventory({ onNavigate, onLogout }) {
     setModal("batch");
   };
 
-  const applyBatchEdit = (event) => {
-    event.preventDefault();
+  
+const applyBatchEdit = async (event) => {
+  event.preventDefault();
 
-    const stockValue = form.stock.trim();
-    const categoryValue = form.category.trim();
+  const stockValue = form.stock.trim();
+  const categoryValue = form.category.trim();
 
-    setItems((previous) =>
-      previous.map((item) => {
-        if (!selected.includes(item.id)) return item;
+  // Prepare only the fields entered by the user
+  const updateData = {
+    ids: selected,
+  };
 
-        const updated = { ...item };
+  if (stockValue !== "") {
+    updateData.stock = Number(stockValue);
+  }
 
-        if (stockValue !== "") {
-          updated.stock = Math.max(0, Number(stockValue) || 0);
-          updated.status =
-            updated.stock === 0 ? "Out of Stock" : "Active";
-        }
+  if (categoryValue !== "") {
+    updateData.category = categoryValue;
+  }
 
-        if (categoryValue !== "") {
-          updated.category = categoryValue;
-        }
+  try {
+    const response = await fetch(
+      "http://localhost:5000/api/inventory/batch-update",
+      {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(updateData),
+      }
+    );
 
-        return updated;
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        data.message || "Failed to update selected products."
+      );
+    }
+
+    // Update frontend with database values
+    setItems((previousItems) =>
+      previousItems.map((item) => {
+        const updatedItem = data.items.find(
+          (updated) => updated.id === item.id
+        );
+
+        if (!updatedItem) return item;
+
+        return {
+          ...item,
+          category: updatedItem.category,
+          stock: Number(updatedItem.stock) || 0,
+        };
       })
     );
 
     setSelected([]);
     setModal("");
-    setNotice("Selected products updated.");
-  };
+    setNotice(data.message || "Selected products updated successfully.");
+
+  } catch (error) {
+    console.error("Batch update error:", error);
+    setNotice(error.message);
+  }
+};
+
 
   const startReorder = () => {
     const lowItems = items.filter((item) =>
@@ -504,30 +818,60 @@ export default function Inventory({ onNavigate, onLogout }) {
     setModal("reorder");
   };
 
-  const confirmReorder = () => {
-    const quantity = Math.max(1, Number(reorderQuantity) || 50);
+  
+const confirmReorder = async () => {
+  const quantity = Math.max(1, Number(reorderQuantity) || 50);
 
-    setItems((previous) =>
-      previous.map((item) => {
-        if (
-          !["Low Stock", "Reorder", "Out of Stock"].includes(getStatus(item))
-        ) {
-          return item;
-        }
+  try {
+    const response = await fetch(
+      "http://localhost:5000/api/inventory/restock",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ quantity }),
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        data.message || "Failed to restock products."
+      );
+    }
+
+    // Update frontend with database values
+    setItems((previousItems) =>
+      previousItems.map((item) => {
+        const updatedItem = data.items.find(
+          (updated) => updated.id === item.id
+        );
+
+        if (!updatedItem) return item;
 
         return {
           ...item,
-          stock: item.stock + quantity,
-          status: "Active",
+          stock: Number(updatedItem.stock) || 0,
         };
       })
     );
 
     setModal("");
+
     setNotice(
-      `Demo reorder completed. ${quantity} units added to each low-stock item.`
+      data.updatedCount > 0
+        ? `${quantity} units added to ${data.updatedCount} products successfully.`
+        : "No products currently require restocking."
     );
-  };
+
+  } catch (error) {
+    console.error("Restock error:", error);
+    setNotice(error.message);
+  }
+};
+
 
   return (
     <div className="sp-dashboard sh-page inv-page">
@@ -548,7 +892,7 @@ export default function Inventory({ onNavigate, onLogout }) {
         <div className="sp-nav-label">MAIN MENU</div>
 
         <nav className="sp-nav">
-          {navItems.map(({ label, icon: Icon, page: pageKey, count }) => (
+          {navItems.map(({ label, icon: Icon, page: pageKey }) => (
             <button
               type="button"
               key={pageKey}
@@ -559,7 +903,9 @@ export default function Inventory({ onNavigate, onLogout }) {
             >
               <Icon size={18} />
               <span>{label}</span>
-              {count && <span className="sp-nav-count">{count}</span>}
+              {pageKey === "inventory" && attentionCount > 0 && (
+  <span className="sp-nav-count">{attentionCount}</span>
+)}
             </button>
           ))}
         </nav>
@@ -605,34 +951,10 @@ export default function Inventory({ onNavigate, onLogout }) {
 
           <div className="sp-page-heading sh-heading">
             <h1>Inventory</h1>
-            <p>Add, Edit and manage your store products</p>
           </div>
 
           <div className="sp-top-actions">
-            <label className="sp-search sh-search">
-              <Search size={17} />
-              <input
-                value={globalSearch}
-                onChange={(event) => {
-                  setGlobalSearch(event.target.value);
-                  setPage(1);
-                }}
-                placeholder="Search inventory..."
-              />
-              {globalSearch && (
-                <button
-                  type="button"
-                  className="inv-clear-search"
-                  onClick={() => {
-                    setGlobalSearch("");
-                    setPage(1);
-                  }}
-                  aria-label="Clear search"
-                >
-                  <X size={14} />
-                </button>
-              )}
-            </label>
+           
 
             <div className="sp-notification-wrap">
               <button
@@ -646,11 +968,11 @@ export default function Inventory({ onNavigate, onLogout }) {
 
               {showNotifications && (
                 <div className="sp-notification-pop">
-                  <strong>Inventory Notifications</strong>
+                  <strong> Notifications</strong>
                   <p>{lowStockCount} products have low stock.</p>
                   <p>
-                    {items.filter((item) => item.stock === 0).length} products
-                    are out of stock.
+                    {items.filter((item) => Number(item.stock) === 0).length} products
+are out of stock.
                   </p>
                 </div>
               )}
@@ -679,49 +1001,76 @@ export default function Inventory({ onNavigate, onLogout }) {
         )}
 
         <section className="inv-content">
-          <div className="inv-page-heading">
-            <div>
-              <h2>Inventory Overview</h2>
-              <p>Monitor your products and manage available stock.</p>
-            </div>
+          
+<div className="inv-page-heading">
+  <div>
+    <h2>Inventory Overview</h2>
+    <p>Monitor your products and manage available stock.</p>
+  </div>
 
-            <button className="inv-primary" onClick={openAdd}>
-              + Add New Product
-            </button>
-          </div>
+  <div className="inv-quick-actions">
+    <button
+      type="button"
+      className="inv-secondary"
+      onClick={startReorder}
+    >
+      Restock Products
+    </button>
 
-          {/* Summary cards */}
+    
+  </div>
+</div>
+
+
+          
+{/* Summary cards */}
 <section className="inv-stat-cards">
+
+  {/* Total Products */}
   <div className="inv-stat-card">
-    <div className="inv-stat-circle inv-blue-circle">
-      <Package size={22} />
-    </div>
-    <div>
+    <div className="inv-stat-circle inv-green-circle">
+  <PackageCheck size={22} />
+</div>
+
+    <div className="inv-stat-info">
       <strong>Total Products</strong>
       <h2>{items.length}</h2>
+      <p>Number of products added to your inventory.</p>
     </div>
   </div>
 
+  {/* Low Stock Items */}
   <div className="inv-stat-card">
     <div className="inv-stat-circle inv-orange-circle">
       <AlertTriangle size={22} />
     </div>
-    <div>
+
+    <div className="inv-stat-info">
       <strong>Low Stock Items</strong>
       <h2>{lowStockCount}</h2>
+      <p className="inv-orange-text">
+        Stock quantity: 1-40 units
+      </p>
     </div>
   </div>
 
+  {/* Out of Stock */}
   <div className="inv-stat-card">
     <div className="inv-stat-circle inv-red-circle">
       <PackageX size={22} />
     </div>
-    <div>
+
+    <div className="inv-stat-info">
       <strong>Out of Stock</strong>
       <h2>{items.filter((item) => item.stock === 0).length}</h2>
+      <p className="inv-red-text">
+        Stock quantity: 0 units
+      </p>
     </div>
   </div>
+
 </section>
+
           {/* Filters */}
           <div className="inv-filter-tabs">
             {["All", "Active", "Low Stock", "Out of Stock"].map((name) => (
@@ -772,13 +1121,13 @@ export default function Inventory({ onNavigate, onLogout }) {
                 <div className="inv-selection-bar">
                   <span>{selected.length} products selected</span>
                   <button className="inv-secondary" onClick={handleBatchEdit}>
-                    Batch Edit
+                    Update Selected Products
                   </button>
                   <button
                     className="inv-secondary"
                     onClick={() => setSelected([])}
                   >
-                    Clear Selection
+                    Deselect All
                   </button>
                 </div>
               )}
@@ -825,15 +1174,14 @@ export default function Inventory({ onNavigate, onLogout }) {
                         </th>
 
                         {[
-                          ["id", "ID"],
-                          ["name", "Product Name"],
-                          ["category", "Category"],
-                          ["sku", "SKU"],
-                          ["cost", "Unit Cost"],
-                          ["price", "Unit Price"],
-                          ["stock", "Current Stock"],
-                          ["status", "Status"],
-                        ].map(([key, label]) => (
+  ["productId", "Product ID"],
+  ["name", "Product Name"],
+  ["category", "Category"],
+  ["cost", "Unit Cost"],
+  ["price", "Unit Price"],
+  ["stock", "Current Stock"],
+  ["status", "Status"],
+].map(([key, label]) => (
                           <th key={key}>
                             <button
                               className="inv-sort-btn"
@@ -851,7 +1199,9 @@ export default function Inventory({ onNavigate, onLogout }) {
                           </th>
                         ))}
 
-                        <th>Actions</th>
+                       <th>Action</th>
+
+                      
                       </tr>
                     </thead>
 
@@ -870,12 +1220,11 @@ export default function Inventory({ onNavigate, onLogout }) {
                               />
                             </td>
 
-                            <td>{item.id}</td>
-                            <td className="inv-product-name">{item.name}</td>
-                            <td>{item.category}</td>
-                            <td>{item.sku}</td>
-                            <td>{money(item.cost)}</td>
-                            <td>{money(item.price)}</td>
+                            <td>{item.productId}</td>
+<td className="inv-product-name">{item.name}</td>
+<td>{item.category}</td>
+<td>{money(item.cost)}</td>
+<td>{money(item.price)}</td>
 
                             <td>
                               <div className="inv-stock-cell">
@@ -897,17 +1246,19 @@ export default function Inventory({ onNavigate, onLogout }) {
                                 {status}
                               </span>
                             </td>
-
-                            <td>
-                              <button
-                                className="inv-edit-btn"
-                                onClick={() => openEdit(item)}
-                                title="Edit product"
-                                aria-label={`Edit ${item.name}`}
-                              >
-                                <Pencil size={15} />
-                              </button>
-                            </td>
+                             {/* Action */}
+                                <td>
+                                  {/* Edit Product */}
+                                <button
+                                  type="button"
+                                  className="pm-action-btn edit"
+                                  title="Edit product"
+                                  aria-label={`Edit ${item.name}`}
+                                  onClick={() => openEdit(item)}
+                                >
+                                  <Pencil size={17} />
+                                </button>
+                                </td>
                           </tr>
                         );
                       })}
@@ -964,57 +1315,49 @@ export default function Inventory({ onNavigate, onLogout }) {
               </div>
             </div>
 
+            
             {/* Analytics */}
-            <aside className="inv-analytics">
-              <h3>Quick Actions &amp; Analytics</h3>
+<aside className="inv-analytics">
+  <h3>Inventory Insights</h3>
 
-              <div className="inv-analytics-card">
-                <h4>Top Selling Items</h4>
-                <PieChart />
-              </div>
+  {/* Product Categories */}
+  <div className="inv-analytics-card">
+    <CategoryDonutChart
+      title="Product Categories"
+      data={productCategoryData}
+      unit="products"
+    />
 
-              <div className="inv-analytics-card">
-                <h4>Stock Value Trend</h4>
-                <TrendChart />
-                <div className="inv-chart-total">
-                  Inventory cost value: Rs. {money(totalInventoryValue)}
-                </div>
-              </div>
+    <div className="inv-chart-description">
+      <strong>Product Overview</strong>
+      <p>
+        Shows the number of products available in each of the 9 categories.
+      </p>
+    </div>
+  </div>
 
-              <div className="inv-quick-actions">
-                <button className="inv-primary" onClick={startReorder}>
-                  Initiate Reorder
-                </button>
-                <button className="inv-primary" onClick={handleBatchEdit}>
-                  Batch Edit Products
-                </button>
-              </div>
+  {/* Sales by Category */}
+  <div className="inv-analytics-card">
+    <CategoryDonutChart
+      title="Sales by Category"
+      data={salesCategoryData}
+      unit="Rs."
+    />
 
-              <div className="inv-alert-card">
-                <h4>Inventory Alerts &amp; To-Do List</h4>
-                <p>
-                  <span>•</span> Reorder required for: {attentionCount} items
-                </p>
-                <p>
-                  <span>•</span> New items to add: 5
-                </p>
-                <p>
-                  <span>•</span> Suppliers with late deliveries: 1
-                </p>
+    <div className="inv-chart-description">
+      <strong>Sales Performance</strong>
+      <p>
+        Shows the total sales amount in rupees for each product category.
+      </p>
+    </div>
+  </div>
 
-                <button
-                  className="inv-alert-link"
-                  onClick={() => {
-                    setFilter("Low Stock");
-                    setPage(1);
-                    setNotice("Showing items that need stock attention.");
-                  }}
-                >
-                  View low-stock items →
-                </button>
-              </div>
-            </aside>
+</aside>
+        <section className="inv-monthly-sales-section">
+    <MonthlySalesStackedChart data={monthlySalesData} />
+  </section>
           </section>
+          
         </section>
       </main>
 
@@ -1034,8 +1377,8 @@ export default function Inventory({ onNavigate, onLogout }) {
                     ? "Edit Inventory Item"
                     : "Add New Product"
                   : modal === "batch"
-                  ? "Batch Edit Products"
-                  : "Initiate Reorder"}
+                  ? "Update Selected Products"
+                  : "Restock Products"}
               </h2>
 
               <button
@@ -1061,32 +1404,21 @@ export default function Inventory({ onNavigate, onLogout }) {
                     />
                   </label>
 
-                  <label>
-                    SKU *
-                    <input
-                      required
-                      value={form.sku}
-                      onChange={(event) =>
-                        setForm({ ...form, sku: event.target.value })
-                      }
-                    />
-                  </label>
 
                   <label>
                     Category
                     <select
-                      value={form.category}
-                      onChange={(event) =>
-                        setForm({ ...form, category: event.target.value })
-                      }
-                    >
-                      <option>Grocery</option>
-                      <option>Beverages</option>
-                      <option>Cleaning</option>
-                      <option>Personal Care</option>
-                      <option>Snacks</option>
-                      <option>Dairy Products</option>
-                    </select>
+  value={form.category}
+  onChange={(event) =>
+    setForm({ ...form, category: event.target.value })
+  }
+>
+  {inventoryCategories.map((category) => (
+    <option key={category} value={category}>
+      {category}
+    </option>
+  ))}
+</select>
                   </label>
 
                   <label>
@@ -1147,34 +1479,35 @@ export default function Inventory({ onNavigate, onLogout }) {
             {modal === "batch" && (
               <form onSubmit={applyBatchEdit}>
                 <p>
-                  Update {selected.length} selected products. Leave stock or
-                  category unchanged by leaving its field empty.
-                </p>
+  You have selected {selected.length} products. You can update
+  the category or stock quantity for all selected products at once.
+  Leave a field empty if you do not want to change that information.
+</p>
 
                 <div className="inv-form-grid">
                   <label>
-                    New Category
-                    <input
-                      placeholder="Leave blank to keep current"
-                      value={form.category}
-                      onChange={(event) =>
-                        setForm({ ...form, category: event.target.value })
-                      }
-                    />
-                  </label>
+  Change Category
+  <input
+    placeholder="Enter a new category (optional)"
+    value={form.category}
+    onChange={(event) =>
+      setForm({ ...form, category: event.target.value })
+    }
+  />
+</label>
 
                   <label>
-                    Set Stock Quantity
-                    <input
-                      type="number"
-                      min="0"
-                      placeholder="Leave blank to keep current"
-                      value={form.stock}
-                      onChange={(event) =>
-                        setForm({ ...form, stock: event.target.value })
-                      }
-                    />
-                  </label>
+  Change Stock Quantity
+  <input
+    type="number"
+    min="0"
+    placeholder="Enter new stock quantity (optional)"
+    value={form.stock}
+    onChange={(event) =>
+      setForm({ ...form, stock: event.target.value })
+    }
+  />
+</label>
                 </div>
 
                 <div className="inv-modal-actions">
@@ -1196,13 +1529,19 @@ export default function Inventory({ onNavigate, onLogout }) {
             {modal === "reorder" && (
               <div>
                 <p>
-                  This demo will add the selected quantity to each item
-                  currently marked for reorder or low stock. In a real POS
-                  system, this action should create a purchase order.
-                </p>
+  Some products in your inventory are running low or are out of stock.
+  Enter the quantity you want to add to each of these products.
+  The same quantity will be added to every product that needs restocking.
+</p>
+
+<p>
+  <strong>Note:</strong> This is a demonstration only. It updates
+  the stock quantities in the inventory. It does not create a
+  purchase order or contact a supplier.
+</p>
 
                 <label className="inv-reorder-label">
-                  Quantity to add per item
+                  Quantity to add to each product
                   <input
                     type="number"
                     min="1"
@@ -1223,7 +1562,7 @@ export default function Inventory({ onNavigate, onLogout }) {
                   </button>
 
                   <button className="inv-primary" onClick={confirmReorder}>
-                    Confirm Demo Reorder
+                    Confirm Stock Update
                   </button>
                 </div>
               </div>

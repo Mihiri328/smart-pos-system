@@ -18,6 +18,7 @@ const settingsRoutes = require("./src/routes/settingsRoutes");
 const { startAutomaticBackup } = require("./src/services/backupService");
 const reportsRoutes = require("./src/routes/reportsRoutes");
 const productRoutes = require("./src/routes/productRoutes");
+const inventoryRoutes = require("./src/routes/inventoryRoutes");
 
 const PORT = Number(process.env.PORT || 5000);
 const CLIENT_URL = process.env.CLIENT_URL;
@@ -111,6 +112,7 @@ app.use("/api/reports", reportsRoutes);
 
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/products", productRoutes);
+app.use("/api/inventory", inventoryRoutes);
 
 // Handle unknown endpoints
 app.use((req, res) => {

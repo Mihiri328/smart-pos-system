@@ -1684,7 +1684,7 @@ button, input { font: inherit; }
 
   width: 100%;
   min-height: 100vh;
-  background: #fff;
+  background:  #f7f8fc;
   color: var(--pm-text);
 }
 
@@ -1818,15 +1818,12 @@ button, input { font: inherit; }
 }
 
 .pm-date {
-  border: 1px solid var(--pm-border);
-  border-radius: 16px;
-  height: 55px;
-  min-width: 210px;
-  padding: 0 20px;
-  display: grid;
-  place-items: center;
-  font-weight: 600;
-  font-size: 18px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #64748b;
+  font-size: 14px;
+  font-weight: 500;
   white-space: nowrap;
 }
 

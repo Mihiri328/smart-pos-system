@@ -21,7 +21,7 @@ import {
   AlertTriangle,
   PackageX,
   TrendingUp,
-
+  CalendarDays,
   Pencil,
   Trash2,
 } from "lucide-react";
@@ -212,6 +212,7 @@ const getProductImage = (imagePath) => {
 
 
 const API_URL = "http://localhost:5000/api/products";
+const SALES_REVENUE_URL = `${API_URL}/today-revenue`;
 
 const apiRequest = async (url, options = {}) => {
   const response = await fetch(url, {
@@ -249,6 +250,8 @@ const [loading, setLoading] = useState(true);
   const [selectedIds, setSelectedIds] = useState([]);
   const [mobileMenu, setMobileMenu] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
+  const [todayRevenue, setTodayRevenue] = useState(null);
+const [revenueLoading, setRevenueLoading] = useState(true);
 
   const [form, setForm] = useState({
   name: "",
@@ -289,6 +292,32 @@ const [loading, setLoading] = useState(true);
 
   loadProductsAndCategories();
 }, []);
+
+
+  
+useEffect(() => {
+  const loadTodayRevenue = async () => {
+    try {
+      setRevenueLoading(true);
+
+      const data = await apiRequest(SALES_REVENUE_URL);
+
+      setTodayRevenue(Number(data.total_revenue ?? 0));
+
+    } catch (error) {
+      console.error("Load today's sales revenue error:", error);
+      setTodayRevenue(null);
+      setNotice(
+        error.message || "Failed to load today's sales revenue."
+      );
+    } finally {
+      setRevenueLoading(false);
+    }
+  };
+
+  loadTodayRevenue();
+}, []);
+
 
   const filteredProducts = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -698,80 +727,94 @@ const handleSave = async (event) => {
 
       {/* Product Management Content */}
       <main className="sp-main pm-main">
-        <header className="pm-header">
-          <button
-            className="sp-mobile-menu pm-mobile-menu"
-            type="button"
-            onClick={() => setMobileMenu(true)}
-            aria-label="Open navigation"
-          >
-            <Menu size={21} />
-          </button>
+         <header className="pm-header">
+  <button
+    className="sp-mobile-menu pm-mobile-menu"
+    type="button"
+    onClick={() => setMobileMenu(true)}
+    aria-label="Open navigation"
+  >
+    <Menu size={21} />
+  </button>
 
-          <div className="sp-page-heading sh-heading">
-            <h1>Product Management</h1>
-            <p>Add, Edit and manage your store products</p>
-          </div>
+  <div className="sp-page-heading sh-heading">
+    <h1>Product Management</h1>
 
-          <div className="pm-header-actions">
-
-            <div className="pm-notification-wrap">
-              <button
-                type="button"
-                className="pm-notification"
-                title="Notifications"
-                aria-label="Notifications"
-                onClick={() =>
-                  setShowNotifications((current) => !current)
-                }
-              >
-                <Bell size={19} />
-                <span>{criticalProducts.length}</span>
-              </button>
-
-              {showNotifications && (
-                <div className="pm-notification-pop">
-                  <strong>Notifications</strong>
-                  {criticalProducts.length === 0 ? (
-  <p>No critical stock alerts.</p>
-) : (
-  criticalProducts.map((product) => (
-    <p key={product.id}>
-      {product.stock === 0
-        ? `${product.name} is out of stock!`
-        : `${product.name} has only ${product.stock} left!`}
+    <p>
+      <CalendarDays size={14} />
+      {new Date().toLocaleDateString("en-GB", {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      })}
+      <span className="billing-heading-dot">.</span>
+      Add, Edit and manage your store products
     </p>
-  ))
-)}
-                </div>
-              )}
-            </div>
+  </div>
 
-            <div className="pm-date">
-  {new Date().toLocaleDateString("en-LK", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  })}
-</div>
-          </div>
-        </header>
+  <div className="pm-header-actions">
+    <div className="pm-notification-wrap">
+      <button
+        type="button"
+        className="pm-notification"
+        title="Notifications"
+        aria-label="Notifications"
+        onClick={() =>
+          setShowNotifications((current) => !current)
+        }
+      >
+        <Bell size={19} />
+        <span>{criticalProducts.length}</span>
+      </button>
+
+      {showNotifications && (
+        <div className="pm-notification-pop">
+          <strong>Notifications</strong>
+
+          {criticalProducts.length === 0 ? (
+            <p>No critical stock alerts.</p>
+          ) : (
+            criticalProducts.map((product) => (
+              <p key={product.id}>
+                {product.stock === 0
+                  ? `${product.name} is out of stock!`
+                  : `${product.name} has only ${product.stock} left!`}
+              </p>
+            ))
+          )}
+        </div>
+      )}
+    </div>
+  </div>
+</header>
 
         {/* Summary Cards */}
 <section className="pm-stats">
 
-  {/* Today's Sales */}
-  <div className="pm-stat-card">
-    <div className="pm-stat-icon blue">
-      <TrendingUp size={22} />
-    </div>
 
-    <div className="pm-stat-content">
-      <strong>Today's Sales Revenue</strong>
-      <h2>—</h2>
-      <p>Total revenue from all products today</p>
-    </div>
+  
+{/* Today's Sales */}
+<div className="pm-stat-card">
+  <div className="pm-stat-icon blue">
+    <TrendingUp size={22} />
   </div>
+
+  <div className="pm-stat-content">
+    <strong>Today's Sales Revenue</strong>
+
+    <h2>
+      {revenueLoading
+        ? "Loading..."
+        : todayRevenue === null
+        ? "—"
+        : `Rs. ${money(todayRevenue)}`}
+    </h2>
+
+    <p>Total revenue from all products today</p>
+  </div>
+</div>
+
 
   {/* Action Products */}
   <div className="pm-stat-card">

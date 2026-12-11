@@ -9,16 +9,23 @@ const {
   updateItem,
   deleteItem,
   getCategories,
-  createCategory
+  createCategory,
+   getTodaySalesRevenue
 } = require("../controllers/productController");
+
 
 // Product routes
 router.get("/", getAllItems);
 router.get("/categories", getCategories);
 router.post("/categories", createCategory);
+
+// Today's sales revenue
+router.get("/today-revenue", getTodaySalesRevenue);
+
 router.get("/:id", getItemById);
 router.post("/", createItem);
 router.put("/:id", updateItem);
 router.delete("/:id", deleteItem);
+
 
 module.exports = router;

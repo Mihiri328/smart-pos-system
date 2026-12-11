@@ -23,7 +23,8 @@ import {
 
   AlertTriangle, 
   PackageX,
-   PackageCheck 
+   PackageCheck,
+  CalendarDays
 } from "lucide-react";
 
 import logo from "../img/black logo.png";
@@ -949,12 +950,28 @@ const confirmReorder = async () => {
             <Menu size={21} />
           </button>
 
-          <div className="sp-page-heading sh-heading">
-            <h1>Inventory Management</h1>
-    
+          
+<div className="sp-page-heading sh-heading">
+    <h1>Inventory Management</h1>
 
-    <p>Monitor your products and manage available stock.</p>
-  </div>
+    <p>
+        <CalendarDays size={14} />
+
+        {new Date().toLocaleDateString("en-GB", {
+            weekday: "long",
+            day: "numeric",
+            month: "long",
+            year: "numeric"
+        })}
+
+        <span className="billing-heading-dot">
+            .
+        </span>
+
+        Monitor your products and manage available stock.
+    </p>
+</div>
+
           
 
           <div className="sp-top-actions">

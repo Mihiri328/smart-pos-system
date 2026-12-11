@@ -950,8 +950,12 @@ const confirmReorder = async () => {
           </button>
 
           <div className="sp-page-heading sh-heading">
-            <h1>Inventory</h1>
-          </div>
+            <h1>Inventory Management</h1>
+    
+
+    <p>Monitor your products and manage available stock.</p>
+  </div>
+          
 
           <div className="sp-top-actions">
            
@@ -1001,12 +1005,6 @@ are out of stock.
         )}
 
         <section className="inv-content">
-          
-<div className="inv-page-heading">
-  <div>
-    <h2>Inventory Overview</h2>
-    <p>Monitor your products and manage available stock.</p>
-  </div>
 
   <div className="inv-quick-actions">
     <button
@@ -1016,15 +1014,10 @@ are out of stock.
     >
       Restock Products
     </button>
-
-    
   </div>
-</div>
 
-
-          
-{/* Summary cards */}
-<section className="inv-stat-cards">
+  {/* Summary cards */}
+  <section className="inv-stat-cards">
 
   {/* Total Products */}
   <div className="inv-stat-card">

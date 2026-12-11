@@ -13,6 +13,11 @@ import {
   LogOut,
   Menu,
   X,
+  Bell,
+  Plus,
+  Eye,
+  Pencil,
+  Trash2,
 } from "lucide-react";
 
 import logo from "../img/Dark logo.jpeg";
@@ -141,6 +146,7 @@ export default function PurchaseOrder({
   const [showNotifications, setShowNotifications] = useState(false);
 
   const [products, setProducts] = useState(defaultProducts);
+  const [showCreateForm, setShowCreateForm] = useState(false);
 
   const selectedOrder =
     orders.find((order) => order.id === selectedId) || orders[0];
@@ -184,6 +190,7 @@ export default function PurchaseOrder({
     setOrderDate("2026-10-28");
     setExpectedDate("2026-10-31");
     setEditingId(null);
+    setShowCreateForm(false);
   };
 
   const handleNavigation = (item) => {
@@ -252,25 +259,27 @@ export default function PurchaseOrder({
       setOrders((current) => [newOrder, ...current]);
       setSelectedId(newOrder.id);
       setNotice("Purchase order created successfully.");
+      
     }
 
     resetForm();
   };
 
   const handleEdit = (order) => {
-    setEditingId(order.id);
-    setSupplier(order.supplier);
-    setPoNumber(order.id);
-    setOrderDate(order.orderDate);
-    setExpectedDate(order.expectedDate);
+  setEditingId(order.id);
+  setSupplier(order.supplier);
+  setPoNumber(order.id);
+  setOrderDate(order.orderDate);
+  setExpectedDate(order.expectedDate);
 
-    setProducts(
-      order.products?.map((product) => ({ ...product })) ||
-        defaultProducts.map((product) => ({ ...product }))
-    );
+  setProducts(
+    order.products?.map((product) => ({ ...product })) ||
+      defaultProducts.map((product) => ({ ...product }))
+  );
 
-    setNotice("");
-  };
+  setNotice("");
+  setShowCreateForm(true);
+};
 
   const handleCancel = (order) => {
     if (order.status === "Received") {
@@ -293,6 +302,34 @@ export default function PurchaseOrder({
 
     setNotice(`${order.id} cancelled.`);
   };
+
+  const handleDelete = (order) => {
+  const confirmDelete = window.confirm(
+    `Are you sure you want to delete ${order.id}?`
+  );
+
+  if (!confirmDelete) return;
+
+  setOrders((current) =>
+    current.filter((item) => item.id !== order.id)
+  );
+
+  if (selectedId === order.id) {
+    const remainingOrders = orders.filter(
+      (item) => item.id !== order.id
+    );
+
+    setSelectedId(remainingOrders[0]?.id || null);
+
+    setProducts(
+      remainingOrders[0]?.products?.map((product) => ({
+        ...product,
+      })) || defaultProducts.map((product) => ({ ...product }))
+    );
+  }
+
+  setNotice(`${order.id} deleted successfully.`);
+};
 
   const handleReceiveStock = () => {
     if (!selectedOrder) return;
@@ -345,7 +382,7 @@ export default function PurchaseOrder({
     setNotice("");
   };
 
-  const displayDate = new Date().toLocaleDateString("en-CA");
+  
 
   return (
     
@@ -449,8 +486,11 @@ export default function PurchaseOrder({
       <Menu size={21} />
     </button>
     <div className="sp-page-heading sh-heading">
-    <h1>Purchase Orders</h1>
-     </div>
+  <div>
+    <h1>Purchase Order Management</h1>
+    <p>Create and manage your supplier purchase orders.</p>
+  </div>
+</div>
             <div className="global-search purchase-global-search">
               <input
                 aria-label="Search purchase orders"
@@ -470,8 +510,9 @@ export default function PurchaseOrder({
                   setShowNotifications((current) => !current)
                 }
               >
-                ♟<span>{activeOrders}</span>
-              </button>
+  <Bell size={20} />
+  <span>{activeOrders}</span>
+</button>
 
               {showNotifications && (
                 <div className="purchase-notification-popover">
@@ -484,10 +525,7 @@ export default function PurchaseOrder({
               )}
             </div>
 
-            <div className="date-display">
-              <span>{displayDate.replaceAll("-", " / ")}</span>
-              <span className="calendar-icon">▦</span>
-            </div>
+            
           </header>
 
           {/* PAGE MESSAGE */}
@@ -504,111 +542,120 @@ export default function PurchaseOrder({
             </div>
           )}
 
-          {/* PURCHASE ORDER WORKSPACE */}
-          <div className="purchase-page">
-            <div className="purchase-workspace">
+          
+
+  {/* CREATE ORDER FORM */}
+  {showCreateForm && (
+    <section className="purchase-form-card">
+
+      <div className="purchase-form-heading">
+        <div>
+          <h2>
+            {editingId ? "Update Purchase Order" : "Create New Purchase Order"}
+          </h2>
+          <p>Enter the supplier and delivery information below.</p>
+        </div>
+
+        <button
+          type="button"
+          className="purchase-form-close"
+          onClick={resetForm}
+          aria-label="Close form"
+        >
+          <X size={20} />
+        </button>
+      </div>
+
+      <form onSubmit={handleSubmit}>
+        <div className="purchase-form-grid">
+
+          {/* Supplier */}
+          <div className="purchase-field">
+            <label htmlFor="po-supplier">Supplier</label>
+            <input
+              id="po-supplier"
+              type="text"
+              value={supplier}
+              onChange={(event) => setSupplier(event.target.value)}
+              placeholder="Enter supplier name"
+              required
+            />
+          </div>
+
+          {/* PO Number */}
+          <div className="purchase-field">
+            <label htmlFor="po-number">PO Number</label>
+            <input
+              id="po-number"
+              type="text"
+              value={poNumber}
+              onChange={(event) => setPoNumber(event.target.value)}
+              disabled={!!editingId}
+              required
+            />
+          </div>
+
+          {/* Order Date */}
+          <div className="purchase-field">
+            <label htmlFor="po-order-date">Order Date</label>
+            <input
+              id="po-order-date"
+              type="date"
+              value={orderDate}
+              onChange={(event) => setOrderDate(event.target.value)}
+              required
+            />
+          </div>
+
+          {/* Expected Date */}
+          <div className="purchase-field">
+            <label htmlFor="po-expected-date">Expected Delivery Date</label>
+            <input
+              id="po-expected-date"
+              type="date"
+              value={expectedDate}
+              onChange={(event) => setExpectedDate(event.target.value)}
+              min={orderDate}
+              required
+            />
+          </div>
+
+        </div>
+
+        <div className="purchase-form-actions">
+
+          <button
+            type="button"
+            className="purchase-cancel-edit"
+            onClick={resetForm}
+          >
+            Cancel
+          </button>
+
+          <button
+            type="submit"
+            className="purchase-create-button"
+          >
+            {editingId ? "Update Order" : "Create Order"}
+          </button>
+
+        </div>
+      </form>
+    </section>
+  )}
+
+  <div className="purchase-workspace">
+
 
               {/* LEFT COLUMN */}
               <div className="purchase-main-column">
 
                 {/* CREATE PURCHASE ORDER */}
-                <section className="purchase-form-card">
-                  <form onSubmit={handleSubmit}>
-                    <div className="purchase-form-grid">
+                
 
-                      <div className="purchase-field">
-                        <label htmlFor="po-supplier">Supplier</label>
 
-                        <select
-                          id="po-supplier"
-                          value={supplier}
-                          onChange={(event) =>
-                            setSupplier(event.target.value)
-                          }
-                          required
-                        >
-                          <option value="Ceylon Wholesale Traders">
-                            Ceylon Wholesale Traders
-                          </option>
-                          <option value="Lanka Beverages PLC">
-                            Lanka Beverages PLC
-                          </option>
-                          <option value="Milo Foods Distributors">
-                            Milo Foods Distributors
-                          </option>
-                          <option value="Colombo Suppliers">
-                            Colombo Suppliers
-                          </option>
-                          <option value="Lanka Distributors">
-                            Lanka Distributors
-                          </option>
-                        </select>
-                      </div>
 
-                      <div className="purchase-field">
-                        <label htmlFor="po-number">PO Number</label>
-                        <input
-                          id="po-number"
-                          value={poNumber}
-                          onChange={(event) =>
-                            setPoNumber(event.target.value)
-                          }
-                          disabled={Boolean(editingId)}
-                          required
-                        />
-                      </div>
 
-                      <div className="purchase-field">
-                        <label htmlFor="po-order-date">Order Date</label>
-                        <input
-                          id="po-order-date"
-                          type="date"
-                          value={orderDate}
-                          onChange={(event) =>
-                            setOrderDate(event.target.value)
-                          }
-                          required
-                        />
-                      </div>
-
-                      <div className="purchase-field">
-                        <label htmlFor="po-expected-date">
-                          Expected Date
-                        </label>
-                        <input
-                          id="po-expected-date"
-                          type="date"
-                          min={orderDate}
-                          value={expectedDate}
-                          onChange={(event) =>
-                            setExpectedDate(event.target.value)
-                          }
-                          required
-                        />
-                      </div>
-
-                    </div>
-
-                    <div className="purchase-form-actions">
-                      {editingId && (
-                        <button
-                          type="button"
-                          className="purchase-cancel-edit"
-                          onClick={resetForm}
-                        >
-                          Cancel Edit
-                        </button>
-                      )}
-
-                      <button
-                        type="submit"
-                        className="purchase-create-button"
-                      >
-                        {editingId ? "Update Order" : "Create Order"}
-                      </button>
-                    </div>
-                  </form>
-                </section>
 
                 {/* ORDERS TABLE */}
                 <section className="purchase-table-card">
@@ -657,43 +704,39 @@ export default function PurchaseOrder({
 
                             <td>
                               <div
-                                className="purchase-row-actions"
-                                onClick={(event) =>
-                                  event.stopPropagation()
-                                }
-                              >
-                                <button
-                                  type="button"
-                                  onClick={() => handleViewOrder(order)}
-                                >
-                                  View
-                                </button>
+  className="purchase-row-actions"
+  onClick={(event) => event.stopPropagation()}
+>
+  <button
+    type="button"
+    className="purchase-action-btn view"
+    title="View Order"
+    aria-label="View Order"
+    onClick={() => handleViewOrder(order)}
+  >
+    <Eye size={17} />
+  </button>
 
-                                <span>|</span>
+  <button
+    type="button"
+    className="purchase-action-btn edit"
+    title="Edit Order"
+    aria-label="Edit Order"
+    onClick={() => handleEdit(order)}
+  >
+    <Pencil size={16} />
+  </button>
 
-                                <button
-                                  type="button"
-                                  onClick={() => handleEdit(order)}
-                                >
-                                  Edit
-                                </button>
-
-                                {order.status !== "Cancelled" &&
-                                  order.status !== "Received" && (
-                                    <>
-                                      <span>|</span>
-                                      <button
-                                        type="button"
-                                        className="purchase-cancel-action"
-                                        onClick={() =>
-                                          handleCancel(order)
-                                        }
-                                      >
-                                        Cancel
-                                      </button>
-                                    </>
-                                  )}
-                              </div>
+  <button
+    type="button"
+    className="purchase-action-btn delete"
+    title="Delete Order"
+    aria-label="Delete Order"
+    onClick={() => handleDelete(order)}
+  >
+    <Trash2 size={16} />
+  </button>
+</div>
                             </td>
                           </tr>
                         ))}
@@ -714,14 +757,43 @@ export default function PurchaseOrder({
                 </section>
               </div>
 
+              
               {/* RIGHT ORDER DETAILS PANEL */}
+<div className="purchase-details-column">
+
+  <div className="purchase-details-action">
+    <button
+      type="button"
+      className="purchase-create-button"
+      onClick={() => {
+        if (!editingId) resetForm();
+        setShowCreateForm(true);
+      }}
+    >
+      <Plus size={18} />
+      Create New Order
+    </button>
+  </div>
+
+  
               <aside className="purchase-details-card">
                 {selectedOrder && (
                   <>
                     <div className="purchase-details-heading">
-                      <h2>Active {selectedOrder.id}</h2>
-                      <p>{selectedOrder.supplier}</p>
-                    </div>
+  <span className="purchase-details-label">
+    SELECTED PURCHASE ORDER
+  </span>
+
+  <h2>{selectedOrder.id}</h2>
+
+  <p>{selectedOrder.supplier}</p>
+
+  <span
+    className={`purchase-status ${selectedOrder.status.toLowerCase()}`}
+  >
+    {selectedOrder.status}
+  </span>
+</div>
 
                     <div className="purchase-products-heading">
                       <span>Products</span>

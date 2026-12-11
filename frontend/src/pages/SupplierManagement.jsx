@@ -350,6 +350,7 @@ due:
           </button>
           <div className="sp-page-heading sh-heading">
           <h1>Supplier Management</h1>
+          <p>Manage your suppliers and keep track of their contact details and payment information.</p>
           </div>
           <div className="global-search">
             <input

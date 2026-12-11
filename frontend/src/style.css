@@ -5171,6 +5171,8 @@ button, input { font: inherit; }
   border-collapse: collapse;
   table-layout: fixed;
   font-size: 14px;
+  padding: 12px 15px;
+  
 }
 
 .purchase-app .purchase-table thead {
@@ -5548,6 +5550,255 @@ button, input { font: inherit; }
   color: inherit;
   font-size: 20px;
   cursor: pointer;
+}
+
+/* =========================================
+   PURCHASE ORDER - NEW DESIGN
+========================================= */
+/* CREATE ORDER BUTTON ABOVE ORDER DETAILS */
+
+.purchase-app .purchase-details-column {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.purchase-app .purchase-details-action {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+}
+
+.purchase-app .purchase-details-action .purchase-create-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-width: 180px;
+  height: 43px;
+  flex-shrink: 0;
+  border: none;
+  border-radius: 9px;
+  background: #4f6fff;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: 0 3px 9px rgba(79, 111, 255, 0.18);
+  cursor: pointer;
+}
+
+.purchase-app .purchase-details-action .purchase-create-button:hover {
+  background: #3858e8;
+}
+
+/* FORM CARD */
+
+.purchase-app .purchase-form-card {
+  min-height: auto;
+  padding: 25px 30px;
+  margin-bottom: 25px;
+  border: 1px solid #e2e7f0;
+  border-radius: 15px;
+  box-shadow: 0 3px 12px rgba(20, 35, 70, 0.04);
+}
+
+.purchase-app .purchase-form-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 15px;
+  margin-bottom: 28px;
+}
+
+.purchase-app .purchase-form-heading h2 {
+  margin: 0;
+  font-size: 18px;
+  color: #17233c;
+}
+
+.purchase-app .purchase-form-heading p {
+  margin: 6px 0 0;
+  color: #7b8497;
+  font-size: 13px;
+}
+
+.purchase-app .purchase-form-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid #e2e7f0;
+  border-radius: 8px;
+  background: #fff;
+  color: #647086;
+  cursor: pointer;
+}
+
+.purchase-app .purchase-form-close:hover {
+  background: #f3f5fa;
+  color: #26344c;
+}
+
+.purchase-app .purchase-form-actions {
+  margin-top: 35px;
+}
+
+.purchase-app .purchase-form-actions .purchase-create-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 155px;
+  height: 41px;
+  background: #4f6fff;
+  border-color: #4f6fff;
+  border-radius: 9px;
+}
+
+.purchase-app .purchase-form-actions .purchase-create-button:hover {
+  background: #3858e8;
+}
+
+
+/* TABLE ACTION ICON BUTTONS */
+
+.purchase-app .purchase-row-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.purchase-app .purchase-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid #e2e7f0;
+  border-radius: 7px;
+  background: #fff;
+  color: #526078;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.purchase-app .purchase-action-btn.view:hover {
+  color: #2458b5;
+  background: #eaf1ff;
+  border-color: #b8cdf5;
+}
+
+.purchase-app .purchase-action-btn.edit:hover {
+  color: #4f6fff;
+  background: #f1f4ff;
+  border-color: #aab8ff;
+}
+
+.purchase-app .purchase-action-btn.delete {
+  color: #e54848;
+}
+
+.purchase-app .purchase-action-btn.delete:hover {
+  background: #fff0f0;
+  border-color: #ffcaca;
+}
+
+
+/* ORDER DETAILS HEADING */
+
+.purchase-app .purchase-details-heading {
+  padding: 22px 17px 17px;
+  border-bottom: 1px solid #e6eaf1;
+}
+
+.purchase-app .purchase-details-label {
+  display: block;
+  margin-bottom: 9px;
+  color: #7b8497;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+.purchase-app .purchase-details-heading h2 {
+  color: #17233c;
+  font-size: 21px;
+  font-weight: 750;
+}
+
+.purchase-app .purchase-details-heading p {
+  margin-top: 6px;
+  margin-bottom: 10px;
+  color: #6c778b;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.purchase-app .purchase-details-heading .purchase-status {
+  min-height: 27px;
+  min-width: 75px;
+  padding: 5px 10px;
+  border-radius: 20px;
+  font-size: 11px;
+}
+
+
+/* TABLE CARD */
+
+.purchase-app .purchase-table-card {
+  border: 1px solid #e2e7f0;
+  border-radius: 15px;
+  box-shadow: 0 3px 12px rgba(20, 35, 70, 0.04);
+}
+
+.purchase-app .purchase-table thead {
+  background: #f7f8fc;
+}
+
+.purchase-app .purchase-table th {
+  color: #4b566b;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.purchase-app .purchase-table td {
+  font-size: 13px;
+  border-bottom-color: #edf0f5;
+}
+
+
+/* RESPONSIVE */
+
+@media (max-width: 850px) {
+  
+
+  .purchase-app .purchase-form-card {
+    padding: 23px 20px;
+  }
+}
+
+@media (max-width: 520px) {
+  .purchase-app .purchase-page-intro h2 {
+    font-size: 18px;
+  }
+
+  .purchase-app .purchase-form-card {
+    padding: 20px 15px;
+  }
+
+  
+
+  .purchase-app .purchase-row-actions {
+    gap: 5px;
+  }
+
+  .purchase-app .purchase-action-btn {
+    width: 28px;
+    height: 28px;
+  }
 }
 
 /* RESPONSIVE LAYOUT */

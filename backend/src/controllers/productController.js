@@ -418,3 +418,50 @@ exports.createCategory = async (req, res) => {
     });
   }
 };
+
+
+// GET today's sales revenue
+exports.getTodaySalesRevenue = async (req, res) => {
+  try {
+    // Get today's date according to Sri Lankan time
+    const dateParts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Colombo",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(new Date());
+
+    const dateValues = {};
+
+    dateParts.forEach((part) => {
+      if (part.type !== "literal") {
+        dateValues[part.type] = part.value;
+      }
+    });
+
+    const today = `${dateValues.year}-${dateValues.month}-${dateValues.day}`;
+
+    // Calculate today's total sales revenue
+    const [rows] = await db.execute(
+      `SELECT
+         COALESCE(SUM(amount), 0) AS total_revenue
+       FROM orders
+       WHERE date = ?`,
+      [today]
+    );
+
+    return res.status(200).json({
+      success: true,
+      date: today,
+      total_revenue: Number(rows[0].total_revenue),
+    });
+
+  } catch (error) {
+    console.error("Get today's sales revenue error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to retrieve today's sales revenue.",
+    });
+  }
+};

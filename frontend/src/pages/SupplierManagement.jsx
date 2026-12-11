@@ -15,6 +15,7 @@ import {
   X,
   Search,
   Bell,
+  CalendarDays,
   Filter,
   Plus,
   FileText,
@@ -339,44 +340,57 @@ due:
 </aside>
 
       <main className="supplier-main">
-        <header className="supplier-topbar">
-          <button
-            type="button"
-            className="sp-mobile-menu"
-            aria-label="Open navigation menu"
-            onClick={() => setMobileMenu(true)}
-          >
-            <Menu size={21} />
-          </button>
-          <div className="sp-page-heading sh-heading">
-          <h1>Supplier Management</h1>
-          <p>Manage your suppliers and keep track of their contact details and payment information.</p>
-          </div>
-          <div className="global-search">
-            <input
-              aria-label="Search suppliers"
-              placeholder="Search anything ..."
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
-            />
-            <Search size={19} />
-          </div>
-          
-          <button
-            type="button"
-            className="notification"
-            aria-label="Notifications"
-            onClick={() => showNotice("You have 4 notifications.")}
-          >
-            <Bell size={19} />
-            <span>4</span>
-          </button>
+        
+<header className="supplier-topbar">
+  <button
+    type="button"
+    className="sp-mobile-menu"
+    aria-label="Open navigation menu"
+    onClick={() => setMobileMenu(true)}
+  >
+    <Menu size={21} />
+  </button>
 
-          
-        </header>
+  <div className="sp-page-heading sh-heading">
+    <h1>Supplier Management</h1>
+
+    <p>
+      <CalendarDays size={14} />
+      {new Date().toLocaleDateString("en-GB", {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      })}
+      <span className="billing-heading-dot">.</span>
+      Manage your suppliers and keep track of their contact details and payment information.
+    </p>
+  </div>
+
+  <div className="global-search">
+    <input
+      aria-label="Search suppliers"
+      placeholder="Search anything ..."
+      value={search}
+      onChange={(e) => {
+        setSearch(e.target.value);
+        setPage(1);
+      }}
+    />
+    <Search size={19} />
+  </div>
+
+  <button
+    type="button"
+    className="notification"
+    aria-label="Notifications"
+    onClick={() => showNotice("You have 4 notifications.")}
+  >
+    <Bell size={19} />
+    <span>4</span>
+  </button>
+</header>
+
 
         {notice && <div className="supplier-toast">{notice}</div>}
 

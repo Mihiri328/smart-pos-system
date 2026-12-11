@@ -37,13 +37,20 @@ function App() {
   }
 
   const pageProps = {
-    currentPage,
-    onNavigate: setCurrentPage,
-    onLogout: () => {
-      setIsLoggedIn(false);
-      setCurrentPage("dashboard");
-    },
-  };
+  currentPage,
+  onNavigate: (page) => {
+    const pageKeyMap = {
+  "Purchase Orders": "purchase_orders",
+  "sales-history": "sales_history",
+};
+
+    setCurrentPage(pageKeyMap[page] || page);
+  },
+  onLogout: () => {
+    setIsLoggedIn(false);
+    setCurrentPage("dashboard");
+  },
+};
 
   // Application pages
   const pages = {

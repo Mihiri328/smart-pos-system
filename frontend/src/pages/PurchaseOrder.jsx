@@ -14,6 +14,7 @@ import {
   Menu,
   X,
   Bell,
+  CalendarDays,
   Plus,
   Eye,
   Pencil,
@@ -475,58 +476,70 @@ export default function PurchaseOrder({
 
         {/* MAIN CONTENT */}
         <main className="supplier-main purchase-main">
+
 <header className="supplier-topbar purchase-topbar">
 
+  <button
+    type="button"
+    className="sp-mobile-menu"
+    aria-label="Open navigation menu"
+    onClick={() => setMobileMenu(true)}
+  >
+    <Menu size={21} />
+  </button>
+
+  <div className="sp-page-heading sh-heading">
+    <h1>Purchase Order Management</h1>
+
+    <p>
+      <CalendarDays size={14} />
+      {new Date().toLocaleDateString("en-GB", {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      })}
+      <span className="billing-heading-dot">.</span>
+      Create and manage your supplier purchase orders.
+    </p>
+  </div>
+
+  <div className="global-search purchase-global-search">
+    <input
+      aria-label="Search purchase orders"
+      placeholder="Search anything ..."
+      value={search}
+      onChange={(event) => setSearch(event.target.value)}
+    />
+    <span>⌕</span>
+  </div>
+
+  <div className="purchase-notification-wrap">
     <button
       type="button"
-      className="sp-mobile-menu"
-      aria-label="Open navigation menu"
-      onClick={() => setMobileMenu(true)}
+      className="notification"
+      aria-label="Notifications"
+      onClick={() =>
+        setShowNotifications((current) => !current)
+      }
     >
-      <Menu size={21} />
+      <Bell size={20} />
+      <span>{activeOrders}</span>
     </button>
-    <div className="sp-page-heading sh-heading">
-  <div>
-    <h1>Purchase Order Management</h1>
-    <p>Create and manage your supplier purchase orders.</p>
+
+    {showNotifications && (
+      <div className="purchase-notification-popover">
+        <strong>Notifications</strong>
+        <p>
+          {activeOrders} purchase order(s) are waiting for
+          receiving.
+        </p>
+      </div>
+    )}
   </div>
-</div>
-            <div className="global-search purchase-global-search">
-              <input
-                aria-label="Search purchase orders"
-                placeholder="Search anything ..."
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-              />
-              <span>⌕</span>
-            </div>
-           
-            <div className="purchase-notification-wrap">
-              <button
-                type="button"
-                className="notification"
-                aria-label="Notifications"
-                onClick={() =>
-                  setShowNotifications((current) => !current)
-                }
-              >
-  <Bell size={20} />
-  <span>{activeOrders}</span>
-</button>
 
-              {showNotifications && (
-                <div className="purchase-notification-popover">
-                  <strong>Notifications</strong>
-                  <p>
-                    {activeOrders} purchase order(s) are waiting for
-                    receiving.
-                  </p>
-                </div>
-              )}
-            </div>
+</header>
 
-            
-          </header>
 
           {/* PAGE MESSAGE */}
           {notice && (

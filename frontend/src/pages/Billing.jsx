@@ -199,7 +199,6 @@ export default function Billing({ onNavigate, onLogout }) {
             try {
 
                 setLoadingCustomers(true);
-
                 const result = await getBillingCustomers({
                     signal: controller.signal
                 });
@@ -735,11 +734,7 @@ export default function Billing({ onNavigate, onLogout }) {
 
                                 <span>{label}</span>
 
-                                {count && (
-                                    <span className="sp-nav-count">
-                                        {count}
-                                    </span>
-                                )}
+                                
 
                             </button>
                         )

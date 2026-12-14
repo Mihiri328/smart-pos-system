@@ -365,11 +365,7 @@ export default function SalesHistory({ onNavigate, onLogout }) {
 
                 <span>{label}</span>
 
-                {count && (
-                  <span className="sp-nav-count">
-                    {count}
-                  </span>
-                )}
+                
               </button>
             )
           )}

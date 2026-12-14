@@ -904,9 +904,7 @@ const confirmReorder = async () => {
             >
               <Icon size={18} />
               <span>{label}</span>
-              {pageKey === "inventory" && attentionCount > 0 && (
-  <span className="sp-nav-count">{attentionCount}</span>
-)}
+              
             </button>
           ))}
         </nav>

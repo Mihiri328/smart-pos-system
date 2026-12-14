@@ -321,7 +321,7 @@ export default function CustomerManagement({ onNavigate, onLogout }) {
             >
               <Icon size={18} />
               <span>{label}</span>
-              {count && <span className="sp-nav-count">{count}</span>}
+              
             </button>
           ))}
         </nav>

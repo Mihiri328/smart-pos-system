@@ -425,11 +425,7 @@ export default function Dashboard({ onNavigate, onLogout }) {
 
                             <span>{label}</span>
 
-                            {count > 0 && (
-                                <span className="sp-nav-count">
-                                    {count}
-                                </span>
-                            )}
+                            
                         </button>
                     ))}
                 </nav>

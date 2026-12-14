@@ -5284,24 +5284,7 @@ button, input { font: inherit; }
   white-space: nowrap;
 }
 
-.purchase-app .purchase-row-actions button {
-  padding: 3px 0;
-  border: none;
-  background: transparent;
-  color: #1553b9;
-  font-family: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-}
 
-.purchase-app .purchase-row-actions button:hover {
-  text-decoration: underline;
-}
-
-.purchase-app .purchase-row-actions .purchase-cancel-action {
-  color: #d92323;
-}
 
 .purchase-app .purchase-empty {
   height: 90px !important;
@@ -5659,48 +5642,51 @@ button, input { font: inherit; }
 
 
 /* TABLE ACTION ICON BUTTONS */
+/* PURCHASE ORDER TABLE ACTION BUTTONS */
 
 .purchase-app .purchase-row-actions {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 7px;
+  white-space: nowrap;
 }
 
-.purchase-app .purchase-action-btn {
+.purchase-app .purchase-row-actions .purchase-action-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  width: 31px;
+  height: 32px;
+  min-width: 31px;
   padding: 0;
-  border: 1px solid #e2e7f0;
-  border-radius: 7px;
-  background: #fff;
-  color: #526078;
+  border: 1px solid #d5d5d5;
+  border-radius: 11px;
+  background: #ffffff;
   cursor: pointer;
   transition: all 0.2s ease;
 }
 
-.purchase-app .purchase-action-btn.view:hover {
-  color: #2458b5;
-  background: #eaf1ff;
-  border-color: #b8cdf5;
+/* EDIT BUTTON */
+
+.purchase-app .purchase-row-actions .purchase-action-btn.edit {
+  color: #1553c9;
 }
 
-.purchase-app .purchase-action-btn.edit:hover {
-  color: #4f6fff;
-  background: #f1f4ff;
-  border-color: #aab8ff;
+.purchase-app .purchase-row-actions .purchase-action-btn.edit:hover {
+  background: #eef4ff;
+  border-color: #1553c9;
 }
 
-.purchase-app .purchase-action-btn.delete {
-  color: #e54848;
+/* DELETE BUTTON */
+
+.purchase-app .purchase-row-actions .purchase-action-btn.delete {
+  color: #e53939;
 }
 
-.purchase-app .purchase-action-btn.delete:hover {
+.purchase-app .purchase-row-actions .purchase-action-btn.delete:hover {
   background: #fff0f0;
-  border-color: #ffcaca;
+  border-color: #e53939;
 }
 
 
@@ -5884,6 +5870,7 @@ button, input { font: inherit; }
     margin-left: 12px;
   }
 }
+
 
   /*========================================
    CUSTOMER MANAGEMENT PAGE*/

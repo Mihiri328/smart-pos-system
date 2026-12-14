@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   LayoutDashboard,
   ShoppingCart,
@@ -16,12 +16,28 @@ import {
   Bell,
   CalendarDays,
   Plus,
-  Eye,
   Pencil,
   Trash2,
 } from "lucide-react";
 
 import logo from "../img/Dark logo.jpeg";
+
+const getLocalDateString = (date = new Date()) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+};
+
+const addDays = (dateString, days) => {
+  const [year, month, day] = dateString.split("-").map(Number);
+
+  const date = new Date(year, month - 1, day);
+  date.setDate(date.getDate() + days);
+
+  return getLocalDateString(date);
+};
 
 const initialOrders = [
   {
@@ -75,10 +91,10 @@ const initialOrders = [
 ];
 
 const defaultProducts = [
-  { name: "White Sugar (1kg)", qty: 100, price: 200 },
-  { name: "Samba Rice (1kg)", qty: 200, price: 280 },
-  { name: "White Sugar (1kg)", qty: 100, price: 200 },
-  { name: "Believe Champier (19kg)", qty: 100, price: 200 },
+  { itemId: 1, name: "Rice 5kg", qty: 100, price: 1050 },
+  { itemId: 2, name: "Sugar 1kg", qty: 200, price: 235 },
+  { itemId: 3, name: "Surtexcel", qty: 100, price: 370 },
+  { itemId: 4, name: "Coconut Oil 1L", qty: 100, price: 820 },
 ];
 
 const menuItems = [
@@ -129,18 +145,18 @@ export default function PurchaseOrder({
   currentPage = "Purchase Orders",
   onLogout,
 }) {
-  const [orders, setOrders] = useState(initialOrders);
-  const [selectedId, setSelectedId] = useState("PO-2026-006");
+  const [orders, setOrders] = useState([]);
+  const [selectedId, setSelectedId] = useState(null);
   const [editingId, setEditingId] = useState(null);
   
 
-  const [supplier, setSupplier] = useState(
-    "Ceylon Wholesale Traders"
-  );
+  const [supplier, setSupplier] = useState("");
   const [mobileMenu, setMobileMenu] = useState(false);
-  const [poNumber, setPoNumber] = useState("PO-2026-007");
-  const [orderDate, setOrderDate] = useState("2026-10-28");
-  const [expectedDate, setExpectedDate] = useState("2026-10-31");
+  const [poNumber, setPoNumber] = useState("");
+  const today = getLocalDateString();
+
+  const [orderDate, setOrderDate] = useState("");
+  const [expectedDate, setExpectedDate] = useState("");
 
   const [search, setSearch] = useState("");
   const [notice, setNotice] = useState("");
@@ -149,8 +165,55 @@ export default function PurchaseOrder({
   const [products, setProducts] = useState(defaultProducts);
   const [showCreateForm, setShowCreateForm] = useState(false);
 
+  const API_URL = "http://localhost:5000/api/purchase-orders";
+
+const loadPurchaseOrders = async () => {
+  try {
+    const response = await fetch(API_URL);
+
+    if (!response.ok) {
+      throw new Error("Failed to load purchase orders.");
+    }
+
+    const data = await response.json();
+
+    setOrders(data);
+
+    setSelectedId((currentId) => {
+      if (data.length === 0) return null;
+
+      const stillExists = data.some((order) => order.id === currentId);
+
+      return stillExists ? currentId : data[0].id;
+    });
+
+    if (data.length > 0) {
+      const selected = data.find((order) => order.id === selectedId) || data[0];
+      setProducts(selected.products || []);
+    } else {
+      setProducts(defaultProducts);
+    }
+  } catch (error) {
+    console.error("Purchase Orders Loading Error:", error);
+    setNotice(error.message);
+  }
+};
+
+useEffect(() => {
+  loadPurchaseOrders();
+}, []);
+
   const selectedOrder =
-    orders.find((order) => order.id === selectedId) || orders[0];
+  orders.find((order) => order.id === selectedId) ||
+  orders[0] || {
+    id: "",
+    supplier: "",
+    amount: 0,
+    status: "Pending",
+    orderDate: "",
+    expectedDate: "",
+    products: [],
+  };
 
   const subtotal = products.reduce(
     (sum, product) =>
@@ -184,12 +247,12 @@ export default function PurchaseOrder({
         )
       ) + 1;
 
-    setSupplier("Ceylon Wholesale Traders");
-    setPoNumber(
-      `PO-2026-${String(nextNumber).padStart(3, "0")}`
-    );
-    setOrderDate("2026-10-28");
-    setExpectedDate("2026-10-31");
+    setSupplier("");
+    setPoNumber("");
+    const today = getLocalDateString();
+
+       setOrderDate("");
+       setExpectedDate("");
     setEditingId(null);
     setShowCreateForm(false);
   };
@@ -213,148 +276,170 @@ export default function PurchaseOrder({
   }
 };
 
-  const handleSubmit = (event) => {
-    event.preventDefault();
+  const handleSubmit = async (event) => {
+  event.preventDefault();
 
-    if (expectedDate < orderDate) {
-      setNotice(
-        "Expected date cannot be earlier than the order date."
-      );
-      return;
-    }
+  if (!supplier || !poNumber || !orderDate || !expectedDate) {
+    setNotice("Please fill in all required fields.");
+    return;
+  }
 
-    if (editingId) {
-      setOrders((current) =>
-        current.map((order) =>
-          order.id === editingId
-            ? {
-                ...order,
-                supplier,
-                orderDate,
-                expectedDate,
-              }
-            : order
-        )
-      );
+  if (expectedDate < orderDate) {
+    setNotice("Expected delivery date cannot be before the order date.");
+    return;
+  }
 
-      setSelectedId(editingId);
-      setNotice("Purchase order updated successfully.");
-    } else {
-      if (orders.some((order) => order.id === poNumber)) {
-        setNotice(
-          "This PO number already exists. Please use another number."
-        );
-        return;
-      }
+  if (!products.length) {
+    setNotice("Please add at least one product.");
+    return;
+  }
 
-      const newOrder = {
-        id: poNumber,
-        supplier,
-        amount: grandTotal,
-        status: "Pending",
-        orderDate,
-        expectedDate,
-        products: products.map((product) => ({ ...product })),
-      };
-
-      setOrders((current) => [newOrder, ...current]);
-      setSelectedId(newOrder.id);
-      setNotice("Purchase order created successfully.");
-      
-    }
-
-    resetForm();
+  const orderData = {
+    orderNo: poNumber.trim(),
+    supplier: supplier.trim(),
+    orderDate,
+    expectedDate,
+    products: products.map((product) => ({
+      itemId: product.itemId,
+      qty: Number(product.qty),
+    })),
   };
+
+  try {
+    const isEditing = Boolean(editingId);
+
+    const response = await fetch(
+      isEditing
+        ? `${API_URL}/${encodeURIComponent(editingId)}`
+        : API_URL,
+      {
+        method: isEditing ? "PUT" : "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(orderData),
+      }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(result.message || "Unable to save purchase order.");
+    }
+
+    const refreshedOrders = await loadPurchaseOrders();
+
+if (!isEditing) {
+  const newOrder = refreshedOrders.find(
+    (order) => order.id === poNumber.trim()
+  );
+
+  setSelectedId(poNumber.trim());
+
+  if (newOrder) {
+    setProducts(newOrder.products || []);
+  }
+}
+
+    setNotice(result.message || "Purchase order saved successfully.");
+    resetForm();
+  } catch (error) {
+    console.error("Save Purchase Order Error:", error);
+    setNotice(error.message);
+  }
+};
 
   const handleEdit = (order) => {
   setEditingId(order.id);
+  setSelectedId(order.id);
+
   setSupplier(order.supplier);
   setPoNumber(order.id);
   setOrderDate(order.orderDate);
   setExpectedDate(order.expectedDate);
 
-  setProducts(
-    order.products?.map((product) => ({ ...product })) ||
-      defaultProducts.map((product) => ({ ...product }))
-  );
-
-  setNotice("");
+  setProducts(order.products || []);
+  return data;
   setShowCreateForm(true);
 };
 
-  const handleCancel = (order) => {
-    if (order.status === "Received") {
-      setNotice("Received orders cannot be cancelled.");
-      return;
+  const handleCancel = async (orderId) => {
+  try {
+    const response = await fetch(
+      `${API_URL}/${encodeURIComponent(orderId)}/cancel`,
+      {
+        method: "PATCH",
+      }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(result.message || "Unable to cancel purchase order.");
     }
 
-    if (order.status === "Cancelled") {
-      setNotice("This order is already cancelled.");
-      return;
-    }
+    await loadPurchaseOrders();
 
-    setOrders((current) =>
-      current.map((item) =>
-        item.id === order.id
-          ? { ...item, status: "Cancelled" }
-          : item
-      )
-    );
-
-    setNotice(`${order.id} cancelled.`);
-  };
-
-  const handleDelete = (order) => {
-  const confirmDelete = window.confirm(
-    `Are you sure you want to delete ${order.id}?`
-  );
-
-  if (!confirmDelete) return;
-
-  setOrders((current) =>
-    current.filter((item) => item.id !== order.id)
-  );
-
-  if (selectedId === order.id) {
-    const remainingOrders = orders.filter(
-      (item) => item.id !== order.id
-    );
-
-    setSelectedId(remainingOrders[0]?.id || null);
-
-    setProducts(
-      remainingOrders[0]?.products?.map((product) => ({
-        ...product,
-      })) || defaultProducts.map((product) => ({ ...product }))
-    );
+    setNotice(result.message || "Purchase order cancelled successfully.");
+  } catch (error) {
+    console.error("Cancel Purchase Order Error:", error);
+    setNotice(error.message);
   }
-
-  setNotice(`${order.id} deleted successfully.`);
 };
 
-  const handleReceiveStock = () => {
-    if (!selectedOrder) return;
+  const handleDelete = async (order) => {
+  if (!window.confirm(`Are you sure you want to delete ${order.id}?`)) {
+    return;
+  }
 
-    if (selectedOrder.status === "Cancelled") {
-      setNotice("Cancelled orders cannot receive stock.");
-      return;
-    }
-
-    if (selectedOrder.status === "Received") {
-      setNotice("This order has already been received.");
-      return;
-    }
-
-    setOrders((current) =>
-      current.map((order) =>
-        order.id === selectedId
-          ? { ...order, status: "Received" }
-          : order
-      )
+  try {
+    const response = await fetch(
+      `${API_URL}/${encodeURIComponent(order.id)}`,
+      {
+        method: "DELETE",
+      }
     );
 
-    setNotice(`${selectedId} marked as received.`);
-  };
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(result.message || "Unable to delete purchase order.");
+    }
+
+    await loadPurchaseOrders();
+
+    setNotice(result.message || "Purchase order deleted successfully.");
+  } catch (error) {
+    console.error("Delete Purchase Order Error:", error);
+    setNotice(error.message);
+  }
+};
+
+  const handleReceiveStock = async () => {
+  if (!selectedOrder) return;
+
+  try {
+    const response = await fetch(
+      `${API_URL}/${encodeURIComponent(selectedOrder.id)}/receive`,
+      {
+        method: "PATCH",
+      }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(result.message || "Unable to receive stock.");
+    }
+
+    await loadPurchaseOrders();
+
+    setNotice(result.message || "Stock received successfully.");
+  } catch (error) {
+    console.error("Receive Stock Error:", error);
+    setNotice(error.message);
+  }
+};
 
   const updateProduct = (index, field, value) => {
     setProducts((current) =>
@@ -373,15 +458,9 @@ export default function PurchaseOrder({
   };
 
   const handleViewOrder = (order) => {
-    setSelectedId(order.id);
-
-    setProducts(
-      order.products?.map((product) => ({ ...product })) ||
-        defaultProducts.map((product) => ({ ...product }))
-    );
-
-    setNotice("");
-  };
+  setSelectedId(order.id);
+  setProducts(order.products || []);
+};
 
   
 
@@ -509,7 +588,12 @@ export default function PurchaseOrder({
       aria-label="Search purchase orders"
       placeholder="Search anything ..."
       value={search}
-      onChange={(event) => setSearch(event.target.value)}
+      onChange={(event) => {
+  const newDate = event.target.value;
+
+  setOrderDate(newDate);
+  setExpectedDate(addDays(newDate, 3));
+}}
     />
     <span>⌕</span>
   </div>
@@ -599,13 +683,14 @@ export default function PurchaseOrder({
           <div className="purchase-field">
             <label htmlFor="po-number">PO Number</label>
             <input
-              id="po-number"
-              type="text"
-              value={poNumber}
-              onChange={(event) => setPoNumber(event.target.value)}
-              disabled={!!editingId}
-              required
-            />
+                id="po-number"
+                type="text"
+                value={poNumber}
+                onChange={(event) => setPoNumber(event.target.value)}
+                placeholder="Enter PO number"
+                disabled={!!editingId}
+                required
+              />
           </div>
 
           {/* Order Date */}
@@ -720,15 +805,7 @@ export default function PurchaseOrder({
   className="purchase-row-actions"
   onClick={(event) => event.stopPropagation()}
 >
-  <button
-    type="button"
-    className="purchase-action-btn view"
-    title="View Order"
-    aria-label="View Order"
-    onClick={() => handleViewOrder(order)}
-  >
-    <Eye size={17} />
-  </button>
+  
 
   <button
     type="button"

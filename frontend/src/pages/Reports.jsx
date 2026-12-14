@@ -247,7 +247,7 @@ function Reports({ onNavigate, onLogout }) {
               >
                 <Icon size={19} />
                 <span>{item.label}</span>
-                {item.count && <span className="sp-nav-count">{item.count}</span>}
+               
               </button>
             );
           })}

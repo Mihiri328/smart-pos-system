@@ -680,9 +680,7 @@ const handleSave = async (event) => {
               <Icon size={18} />
               <span>{label}</span>
 
-              {count && (
-                <span className="sp-nav-count">{count}</span>
-              )}
+              
             </button>
           ))}
         </nav>

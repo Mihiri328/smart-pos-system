@@ -438,6 +438,7 @@ const cancelPurchaseOrder = async (req, res) => {
   }
 };
 
+
 // PATCH /api/purchase-orders/:orderNo/receive
 const receivePurchaseOrder = async (req, res) => {
   const connection = await db.getConnection();
@@ -478,7 +479,8 @@ const receivePurchaseOrder = async (req, res) => {
 
     for (const detail of details) {
       const remainingQuantity =
-        Number(detail.quantity) - Number(detail.received_quantity || 0);
+        Number(detail.quantity) -
+        Number(detail.received_quantity || 0);
 
       if (remainingQuantity > 0) {
         await connection.execute(
@@ -497,9 +499,11 @@ const receivePurchaseOrder = async (req, res) => {
       );
     }
 
+    // Update purchase order status and actual received date
     await connection.execute(
       `UPDATE purchase_orders
-       SET status = 'Received'
+       SET status = 'Received',
+           received_date = NOW()
        WHERE purchase_order_id = ?`,
       [order.purchase_order_id]
     );
@@ -509,14 +513,21 @@ const receivePurchaseOrder = async (req, res) => {
     res.status(200).json({
       message: "Stock received and inventory updated successfully.",
     });
+
   } catch (error) {
     await connection.rollback();
+
     console.error("Receive Purchase Order Error:", error);
-    res.status(400).json({ message: error.message || "Failed to receive stock." });
+
+    res.status(400).json({
+      message: error.message || "Failed to receive stock.",
+    });
+
   } finally {
     connection.release();
   }
 };
+
 
 module.exports = {
   getPurchaseOrders,

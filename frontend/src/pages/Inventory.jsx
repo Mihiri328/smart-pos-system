@@ -566,10 +566,11 @@ useEffect(() => {
   (item) => Number(item.stock) > 0 && Number(item.stock) <= 40
 ).length;
 
-  const attentionCount = items.filter(
-    (item) => getStatus(item) !== "Active"
-  ).length;
+const outOfStockCount = items.filter(
+  (item) => Number(item.stock) === 0
+).length;
 
+const attentionCount = lowStockCount + outOfStockCount;
   
 
   function chooseNav(pageKey) {
@@ -986,15 +987,32 @@ const confirmReorder = async () => {
               </button>
 
               {showNotifications && (
-                <div className="sp-notification-pop">
-                  <strong> Notifications</strong>
-                  <p>{lowStockCount} products have low stock.</p>
-                  <p>
-                    {items.filter((item) => Number(item.stock) === 0).length} products
-are out of stock.
-                  </p>
-                </div>
-              )}
+  <div className="sp-notification-pop">
+    <strong>Notifications</strong>
+
+    {lowStockCount === 0 && outOfStockCount === 0 ? (
+      <p>No stock alerts.</p>
+    ) : (
+      <>
+        {lowStockCount > 0 && (
+          <p>
+            {lowStockCount}{" "}
+            {lowStockCount === 1 ? "product is" : "products are"}{" "}
+            low stock.
+          </p>
+        )}
+
+        {outOfStockCount > 0 && (
+          <p>
+            {outOfStockCount}{" "}
+            {outOfStockCount === 1 ? "product is" : "products are"}{" "}
+            out of stock.
+          </p>
+        )}
+      </>
+    )}
+  </div>
+)}
             </div>
 
             <div className="sp-profile">

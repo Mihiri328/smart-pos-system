@@ -4827,11 +4827,275 @@ button, input { font: inherit; }
 }
 
 
+/* Supplier Notifications */
+
+.supplier-topbar {
+  position: relative;
+}
+
+.supplier-notification-panel {
+  position: absolute;
+  top: 75px;
+  right: 25px;
+  width: 360px;
+  max-width: calc(100vw - 30px);
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.12);
+  z-index: 1000;
+  overflow: hidden;
+}
+
+.supplier-notification-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px;
+  border-bottom: 1px solid #eeeeee;
+}
+
+.supplier-notification-heading h3 {
+  margin: 0;
+  font-size: 16px;
+  color: #222222;
+}
+
+.supplier-notification-heading button {
+  border: none;
+  background: transparent;
+  font-size: 23px;
+  cursor: pointer;
+  color: #666666;
+}
+
+.supplier-notification-list {
+  max-height: 350px;
+  overflow-y: auto;
+}
+
+.supplier-notification-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 15px;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.supplier-notification-item:last-child {
+  border-bottom: none;
+}
+
+.supplier-notification-icon {
+  width: 38px;
+  height: 38px;
+  min-width: 38px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.payment-notification {
+  background: #fff3e0;
+  color: #e58b19;
+}
+
+.delivery-notification {
+  background: #feecec;
+  color: #e04444;
+}
+
+.supplier-notification-content {
+  flex: 1;
+}
+
+.supplier-notification-content strong {
+  display: block;
+  font-size: 13px;
+  color: #252525;
+  margin-bottom: 5px;
+}
+
+.supplier-notification-content p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #777777;
+}
+
+.notification-empty {
+  padding: 25px 15px;
+  text-align: center;
+  font-size: 13px;
+  color: #888888;
+}
+
+
+.supplier-edit-button {
+  width: 38px;
+  height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #ffffff;
+  border: 1px solid #d1d5db;
+  border-radius: 35%;
+  color: #2563eb;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.supplier-edit-button:hover {
+  background: #eff6ff;
+  border-color: #2563eb;
+}
+
 /* MOBILE BACKDROP */
 
 .supplier-app .sp-backdrop {
   display: none;
 }
+
+
+
+/* ===== Manage Supplier Status Modal ===== */
+
+.supplier-status-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.supplier-status-form > label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #344054;
+}
+
+.supplier-status-form > label input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border: 1px solid #dce2ea;
+  border-radius: 8px;
+  background: #f8fafc;
+  color: #344054;
+  font-size: 14px;
+  outline: none;
+}
+
+/* Current Status */
+
+.status-current-field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #344054;
+}
+
+/* Status Options */
+
+.supplier-status-options {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.supplier-status-options p {
+  margin: 0 0 3px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #344054;
+}
+
+.supplier-status-options label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 15px;
+  border: 1px solid #dce2ea;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #344054;
+  font-size: 14px;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.supplier-status-options label:has(input:checked) {
+  border-color: #2563eb;
+  background: #eff6ff;
+}
+
+.supplier-status-options input[type="radio"] {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: #2563eb;
+  cursor: pointer;
+}
+
+/* On Hold Information */
+
+.status-help-text {
+  margin: -5px 0 0;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: #fff7ed;
+  color: #9a3412;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* Modal Buttons */
+
+.supplier-status-form .modal-actions {
+  margin-top: 5px;
+}
+
+
+/* All Stock Receipts Modal */
+
+.stock-receipts-modal {
+  width: min(900px, 95%);
+  max-width: 900px;
+}
+
+.stock-receipts-modal .modal-heading p {
+  margin-top: 5px;
+  color: #777;
+  font-size: 13px;
+}
+
+.stock-receipts-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin-top: 15px;
+}
+
+.stock-receipts-table {
+  width: 100%;
+  min-width: 650px;
+}
+
+.stock-receipts-table th,
+.stock-receipts-table td {
+  padding: 14px 12px;
+  text-align: left;
+}
+
+.stock-receipts-modal .modal-actions {
+  margin-top: 20px;
+}
+
+
 
 /* RESPONSIVE DESIGN */
 

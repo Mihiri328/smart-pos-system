@@ -365,9 +365,7 @@ useEffect(() => {
     (product) => product.stock === 0
   ).length;
 
-  const criticalProducts = products.filter(
-  (product) => Number(product.stock) <= 10
-);
+  
 
   const openAddModal = () => {
     setEditingProduct(null);
@@ -763,26 +761,36 @@ const handleSave = async (event) => {
         }
       >
         <Bell size={19} />
-        <span>{criticalProducts.length}</span>
+        <span>{lowStockCount + outOfStockCount}</span>
       </button>
 
       {showNotifications && (
-        <div className="pm-notification-pop">
-          <strong>Notifications</strong>
+  <div className="pm-notification-pop">
+    <strong>Notifications</strong>
 
-          {criticalProducts.length === 0 ? (
-            <p>No critical stock alerts.</p>
-          ) : (
-            criticalProducts.map((product) => (
-              <p key={product.id}>
-                {product.stock === 0
-                  ? `${product.name} is out of stock!`
-                  : `${product.name} has only ${product.stock} left!`}
-              </p>
-            ))
-          )}
-        </div>
-      )}
+    {lowStockCount === 0 && outOfStockCount === 0 ? (
+      <p>No stock alerts.</p>
+    ) : (
+      <>
+        {lowStockCount > 0 && (
+          <p>
+            {lowStockCount}{" "}
+            {lowStockCount === 1 ? "product is" : "products are"}{" "}
+            low stock.
+          </p>
+        )}
+
+        {outOfStockCount > 0 && (
+          <p>
+            {outOfStockCount}{" "}
+            {outOfStockCount === 1 ? "product is" : "products are"}{" "}
+            out of stock.
+          </p>
+        )}
+      </>
+    )}
+  </div>
+)}
     </div>
   </div>
 </header>

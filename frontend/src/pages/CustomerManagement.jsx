@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 
 import "../style.css";
+import { getDashboard } from "../services/dashboardService";
 
 const API_URL = "http://localhost:5000/api/customers";
 
@@ -51,6 +52,7 @@ const emptyCustomer = {
   email: "",
   status: "Active",
 };
+
 
 
 export default function CustomerManagement({ onNavigate, onLogout }) {
@@ -95,6 +97,62 @@ export default function CustomerManagement({ onNavigate, onLogout }) {
   const [form, setForm] = useState(emptyCustomer);
   const [mobileMenu, setMobileMenu] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
+
+  const [notificationData, setNotificationData] = useState({
+    lowStock: [],
+    expiringProducts: [],
+    purchaseOrders: []
+  });
+
+  useEffect(() => {
+    const fetchNotifications = async () => {
+      try {
+        const data = await getDashboard();
+
+        setNotificationData({
+          lowStock: data.lowStock || [],
+          expiringProducts: data.expiringProducts || [],
+          purchaseOrders: data.purchaseOrders || []
+        });
+      } catch (error) {
+        console.error("Failed to load notifications:", error);
+      }
+    };
+
+    fetchNotifications();
+  }, []);
+
+  const lowStockCount = notificationData.lowStock.length;
+
+  const expiringCount = notificationData.expiringProducts.length;
+
+  const pendingOrdersCount = notificationData.purchaseOrders.filter(
+    (order) => order.status === "Pending"
+  ).length;
+
+  const notifications = [];
+
+  if (lowStockCount > 0) {
+    notifications.push({
+      id: 1,
+      message: `${lowStockCount} products have low stock.`
+    });
+  }
+
+  if (expiringCount > 0) {
+    notifications.push({
+      id: 2,
+      message: `${expiringCount} products are expiring soon.`
+    });
+  }
+
+  if (pendingOrdersCount > 0) {
+    notifications.push({
+      id: 3,
+      message: `${pendingOrdersCount} purchase orders pending.`
+    });
+  }
+
   
 
   const pageSize = 5;
@@ -396,26 +454,33 @@ export default function CustomerManagement({ onNavigate, onLogout }) {
               )}
             </label>
 
-            <div className="sp-notification-wrap">
-              <button
-                type="button"
-                className="sp-icon-button"
-                onClick={() => setShowNotifications((value) => !value)}
-                aria-label="Notifications"
-              >
-                <Bell size={19} />
-                <i>4</i>
-              </button>
+            <button
+  type="button"
+  className="sp-icon-button"
+  onClick={() => setShowNotifications((value) => !value)}
+  aria-label="Notifications"
+>
+  <Bell size={19} />
+  {notifications.length > 0 && (
+    <i>{notifications.length}</i>
+  )}
+</button>
 
-              {showNotifications && (
-                <div className="sp-notification-pop">
-                  <strong>Notifications</strong>
-                  <p>3 products have critical stock.</p>
-                  <p>5 products are expiring soon.</p>
-                  <p>2 purchase orders pending.</p>
-                </div>
-              )}
-            </div>
+{showNotifications && (
+  <div className="sp-notification-pop">
+    <strong>Notifications</strong>
+
+    {notifications.length > 0 ? (
+      notifications.map((notification) => (
+        <p key={notification.id}>
+          {notification.message}
+        </p>
+      ))
+    ) : (
+      <p>No new notifications.</p>
+    )}
+  </div>
+)}
 
             <div className="sp-profile">
               <div className="sp-avatar">O</div>
@@ -568,7 +633,9 @@ export default function CustomerManagement({ onNavigate, onLogout }) {
 
                           <div className="customer-person-details">
                             <strong>{customer.name}</strong>
-                            <span>ID: #{String(customer.id).slice(-6)}</span>
+                            <span>ID: #{filteredCustomers.findIndex(
+  (item) => item.id === customer.id
+) + 1}</span>
                           </div>
                         </div>
                       </td>

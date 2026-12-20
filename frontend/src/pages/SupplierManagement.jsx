@@ -19,6 +19,7 @@ import {
   Filter,
   Plus,
   FileText,
+   Pencil,
 } from "lucide-react";
 
 
@@ -65,6 +66,30 @@ const [summary, setSummary] = useState({
   const [showFilter, setShowFilter] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
   const [notice, setNotice] = useState("");
+
+const [notifications, setNotifications] = useState([]);
+const [showNotifications, setShowNotifications] = useState(false);
+const [notificationLoading, setNotificationLoading] = useState(false);
+const [showPaymentModal, setShowPaymentModal] = useState(false);
+const [selectedSupplier, setSelectedSupplier] = useState(null);
+const [paymentLoading, setPaymentLoading] = useState(false);
+const [showStatusModal, setShowStatusModal] = useState(false);
+const [statusLoading, setStatusLoading] = useState(false);
+const [newStatus, setNewStatus] = useState("Active");
+const [recentReceipts, setRecentReceipts] = useState([]);
+const [allReceipts, setAllReceipts] = useState([]);
+const [receiptLoading, setReceiptLoading] = useState(false);
+const [showAllReceipts, setShowAllReceipts] = useState(false);
+const [allReceiptsLoading, setAllReceiptsLoading] = useState(false);
+
+
+const [paymentForm, setPaymentForm] = useState({
+  amount: "",
+  payment_date: new Date().toLocaleDateString("en-CA"),
+  payment_method: "Cash",
+  reference_number: "",
+});
+
 
   const [newSupplier, setNewSupplier] = useState({
     company: "",
@@ -120,6 +145,85 @@ const formattedSuppliers = data.map((supplier) => {
     }
   };
 
+
+const fetchNotifications = async () => {
+  try {
+    setNotificationLoading(true);
+
+    const response = await fetch(
+      "http://localhost:5000/api/suppliers/notifications"
+    );
+
+    if (!response.ok) {
+      throw new Error("Failed to fetch notifications.");
+    }
+
+    const data = await response.json();
+
+    setNotifications(data.notifications || []);
+
+  } catch (error) {
+    console.error("Fetch notifications error:", error);
+    showNotice("Unable to load notifications.");
+  } finally {
+    setNotificationLoading(false);
+  }
+};
+
+
+// Fetch latest 3 stock receipts
+const fetchRecentReceipts = async () => {
+  try {
+    setReceiptLoading(true);
+
+    const response = await fetch(
+      "http://localhost:5000/api/suppliers/stock-receipts/recent"
+    );
+
+    if (!response.ok) {
+      throw new Error("Failed to fetch recent stock receipts.");
+    }
+
+    const data = await response.json();
+
+    setRecentReceipts(data);
+
+  } catch (error) {
+    console.error("Fetch recent receipts error:", error);
+    showNotice("Unable to load recent stock receipts.");
+  } finally {
+    setReceiptLoading(false);
+  }
+};
+
+
+// Fetch all stock receipts
+const fetchAllReceipts = async () => {
+  try {
+    setAllReceiptsLoading(true);
+
+    const response = await fetch(
+      "http://localhost:5000/api/suppliers/stock-receipts"
+    );
+
+    if (!response.ok) {
+      throw new Error("Failed to fetch all stock receipts.");
+    }
+
+    const data = await response.json();
+
+    setAllReceipts(data);
+
+  } catch (error) {
+    console.error("Fetch all receipts error:", error);
+    showNotice("Unable to load all stock receipts.");
+  } finally {
+    setAllReceiptsLoading(false);
+  }
+};
+
+
+
   const fetchSummary = async () => {
     try {
       const response = await fetch(
@@ -140,7 +244,9 @@ const formattedSuppliers = data.map((supplier) => {
   };
 
   fetchSuppliers();
-  fetchSummary();
+fetchSummary();
+fetchNotifications();
+fetchRecentReceipts();
 }, []);
   const filteredSuppliers = useMemo(() => {
     return suppliers.filter((supplier) => {
@@ -237,6 +343,7 @@ due:
 
     setPage(1);
     setShowModal(false);
+    await fetchNotifications();
     showNotice("Supplier added successfully!");
   } catch (error) {
     console.error("Error adding supplier:", error);
@@ -244,6 +351,175 @@ due:
   }
 }
 
+
+async function recordPayment(event) {
+  event.preventDefault();
+
+  if (!selectedSupplier) return;
+
+  const amount = Number(paymentForm.amount);
+
+  if (!amount || amount <= 0) {
+    showNotice("Please enter a valid payment amount.");
+    return;
+  }
+
+  if (amount > Number(selectedSupplier.balance)) {
+    showNotice("Payment cannot exceed the outstanding balance.");
+    return;
+  }
+
+  try {
+    setPaymentLoading(true);
+
+    const response = await fetch(
+      `http://localhost:5000/api/suppliers/${selectedSupplier.id}/payments`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          amount,
+          payment_date: paymentForm.payment_date,
+          payment_method: paymentForm.payment_method,
+          reference_number: paymentForm.reference_number,
+        }),
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || "Failed to record payment.");
+    }
+
+    // Refresh suppliers
+    const suppliersResponse = await fetch(
+      "http://localhost:5000/api/suppliers"
+    );
+
+    if (!suppliersResponse.ok) {
+      throw new Error("Payment saved, but supplier refresh failed.");
+    }
+
+    const suppliersData = await suppliersResponse.json();
+
+    const formattedSuppliers = suppliersData.map((supplier) => {
+      const balance = Number(supplier.balance ?? 0);
+
+      return {
+        ...supplier,
+        initials: supplier.company
+          .trim()
+          .split(/\s+/)
+          .slice(0, 2)
+          .map((word) => word[0]?.toUpperCase())
+          .join(""),
+        balance,
+        due:
+          balance > 0
+            ? "Outstanding"
+            : "No outstanding balance",
+      };
+    });
+
+    setSuppliers(formattedSuppliers);
+
+    // Refresh summary
+    const summaryResponse = await fetch(
+      "http://localhost:5000/api/suppliers/summary"
+    );
+
+    if (summaryResponse.ok) {
+      setSummary(await summaryResponse.json());
+    }
+
+    // Refresh notifications
+    const notificationResponse = await fetch(
+      "http://localhost:5000/api/suppliers/notifications"
+    );
+
+    if (notificationResponse.ok) {
+      const notificationData = await notificationResponse.json();
+      setNotifications(notificationData.notifications || []);
+    }
+
+    setShowPaymentModal(false);
+    setSelectedSupplier(null);
+
+    setPaymentForm({
+      amount: "",
+      payment_date: new Date().toLocaleDateString("en-CA"),
+      payment_method: "Cash",
+      reference_number: "",
+    });
+
+    showNotice("Payment recorded successfully!");
+
+  } catch (error) {
+    console.error("Record payment error:", error);
+    showNotice(error.message || "Unable to record payment.");
+  } finally {
+    setPaymentLoading(false);
+  }
+}
+
+async function saveSupplierStatus() {
+  if (!selectedSupplier) return;
+
+  try {
+    setStatusLoading(true);
+
+    const response = await fetch(
+      `http://localhost:5000/api/suppliers/${selectedSupplier.id}/status`,
+      {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          status: newStatus,
+        }),
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || "Failed to update supplier status.");
+    }
+
+    // Update supplier status in the table
+    setSuppliers((current) =>
+      current.map((supplier) =>
+        supplier.id === selectedSupplier.id
+          ? { ...supplier, status: newStatus }
+          : supplier
+      )
+    );
+
+    // Refresh supplier summary
+    const summaryResponse = await fetch(
+      "http://localhost:5000/api/suppliers/summary"
+    );
+
+    if (summaryResponse.ok) {
+      setSummary(await summaryResponse.json());
+    }
+
+    setShowStatusModal(false);
+    setSelectedSupplier(null);
+
+    showNotice("Supplier status updated successfully!");
+
+  } catch (error) {
+    console.error("Update supplier status error:", error);
+    showNotice(error.message || "Unable to update supplier status.");
+  } finally {
+    setStatusLoading(false);
+  }
+}
 
   function handleNavigation(item) {
     setMobileMenu(false);
@@ -380,15 +656,86 @@ due:
     <Search size={19} />
   </div>
 
-  <button
-    type="button"
-    className="notification"
-    aria-label="Notifications"
-    onClick={() => showNotice("You have 4 notifications.")}
-  >
-    <Bell size={19} />
-    <span>4</span>
-  </button>
+  
+<button
+  type="button"
+  className="notification"
+  aria-label="Notifications"
+  onClick={() => {
+    setShowNotifications((current) => !current);
+    fetchNotifications();
+  }}
+>
+  <Bell size={19} />
+
+  {notifications.length > 0 && (
+    <span>{notifications.length}</span>
+  )}
+</button>
+
+
+{showNotifications && (
+  <div className="supplier-notification-panel">
+
+    <div className="supplier-notification-heading">
+      <h3>Notifications</h3>
+
+      <button
+        type="button"
+        onClick={() => setShowNotifications(false)}
+        aria-label="Close notifications"
+      >
+        ×
+      </button>
+    </div>
+
+    {notificationLoading ? (
+      <p className="notification-empty">
+        Loading notifications...
+      </p>
+    ) : notifications.length === 0 ? (
+      <p className="notification-empty">
+        No new notifications.
+      </p>
+    ) : (
+      <div className="supplier-notification-list">
+
+        {notifications.map((notification) => (
+          <div
+            className="supplier-notification-item"
+            key={notification.id}
+          >
+
+            <div
+              className={`supplier-notification-icon ${
+                notification.type === "payment"
+                  ? "payment-notification"
+                  : "delivery-notification"
+              }`}
+            >
+              {notification.type === "payment" ? (
+                <FileText size={19} />
+              ) : (
+                <Truck size={19} />
+              )}
+            </div>
+
+            <div className="supplier-notification-content">
+              <strong>{notification.title}</strong>
+
+              <p>{notification.message}</p>
+            </div>
+
+          </div>
+        ))}
+
+      </div>
+    )}
+
+  </div>
+)}
+
+
 </header>
 
 
@@ -524,6 +871,7 @@ due:
                       Outstanding Balance
                     </th>
                     <th>Supplier Status</th>
+                    <th>Action</th>
                   </tr>
                 </thead>
 
@@ -574,12 +922,55 @@ due:
                           {supplier.status}
                         </span>
                       </td>
+
+                      <td>
+  <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+    {Number(supplier.balance) > 0 ? (
+      <button
+        type="button"
+        className="supplier-edit-button"
+        title="Record Supplier Payment"
+        aria-label={`Record payment for ${supplier.company}`}
+        onClick={() => {
+          setSelectedSupplier(supplier);
+          setPaymentForm({
+            amount: "",
+            payment_date: new Date().toLocaleDateString("en-CA"),
+            payment_method: "Cash",
+            reference_number: "",
+          });
+          setShowPaymentModal(true);
+        }}
+      >
+        <Pencil size={17} />
+      </button>
+    ) : (
+      <span className="due-green">No Due</span>
+    )}
+
+    <button
+      type="button"
+      className="supplier-edit-button"
+      title="Manage Supplier Status"
+      aria-label={`Manage status for ${supplier.company}`}
+      onClick={() => {
+        setSelectedSupplier(supplier);
+        setNewStatus(supplier.status || "Active");
+        setShowStatusModal(true);
+      }}
+    >
+      <Settings size={17} />
+    </button>
+  </div>
+</td>
+
+
                     </tr>
                   ))}
 
                   {visibleSuppliers.length === 0 && (
                     <tr>
-                      <td colSpan="4" className="empty-row">
+                      <td colSpan="5" className="empty-row">
                         No suppliers found.
                       </td>
                     </tr>
@@ -634,41 +1025,74 @@ due:
             </footer>
           </div>
 
-          <aside className="grn-panel">
-            
-<div className="grn-heading">
-  <h3>Recent Stock Receipts</h3>
-  <button
-    type="button"
-    onClick={() =>
-      showNotice("All stock receipts view is not connected yet.")
-    }
-  >
-    View All
-  </button>
-</div>
+          
+<aside className="grn-panel">
 
+  <div className="grn-heading">
+    <h3>Recent Stock Receipts</h3>
 
-            {[1, 2, 3].map((item) => (
-              <article className="grn-card" key={item}>
-                <div className={`grn-icon grn-${item}`}>
-                  <FileText size={20} />
-                </div>
+    <button
+      type="button"
+      onClick={async () => {
+        setShowAllReceipts(true);
+        await fetchAllReceipts();
+      }}
+    >
+      View All
+    </button>
+  </div>
 
-                <div className="grn-name">
-                  <strong>Name 123</strong>
-                  <span>sri lanka</span>
-                  <span>PLC</span>
-                </div>
+  {receiptLoading ? (
+    <p className="notification-empty">
+      Loading stock receipts...
+    </p>
+  ) : recentReceipts.length === 0 ? (
+    <p className="notification-empty">
+      No stock receipts found.
+    </p>
+  ) : (
+    recentReceipts.map((receipt, index) => (
+      <article
+        className="grn-card"
+        key={receipt.purchase_order_id}
+      >
+        <div className={`grn-icon grn-${(index % 3) + 1}`}>
+          <FileText size={20} />
+        </div>
 
-                <div className="grn-amount">
-                  <strong>Rs. 400.00</strong>
-                  <span>Today, 10.45</span>
-                  <span>AM</span>
-                </div>
-              </article>
-            ))}
-          </aside>
+        <div className="grn-name">
+          <strong>{receipt.supplier_name}</strong>
+          <span>{receipt.order_no}</span>
+          <span>Stock Received</span>
+        </div>
+
+        <div className="grn-amount">
+          <strong>
+            Rs. {money(receipt.received_amount)}
+          </strong>
+
+          <span>
+            {new Date(
+              String(receipt.received_date).replace(" ", "T")
+            ).toLocaleDateString("en-GB")}
+          </span>
+
+          <span>
+            {new Date(
+              String(receipt.received_date).replace(" ", "T")
+            ).toLocaleTimeString("en-GB", {
+              hour: "2-digit",
+              minute: "2-digit",
+              hour12: true,
+            })}
+          </span>
+        </div>
+      </article>
+    ))
+  )}
+
+</aside>
+
         </section>
       </main>
 
@@ -692,6 +1116,100 @@ due:
                 ×
               </button>
             </div>
+            
+{showAllReceipts && (
+  <div
+    className="modal-overlay"
+    onClick={() => setShowAllReceipts(false)}
+  >
+    <section
+      className="supplier-modal stock-receipts-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="all-stock-receipts-title"
+      onClick={(e) => e.stopPropagation()}
+    >
+
+      <div className="modal-heading">
+        <div>
+          <h2 id="all-stock-receipts-title">
+            All Stock Receipts
+          </h2>
+
+          <p>Complete received stock history</p>
+        </div>
+
+        <button
+          type="button"
+          aria-label="Close dialog"
+          onClick={() => setShowAllReceipts(false)}
+        >
+          ×
+        </button>
+      </div>
+
+      {allReceiptsLoading ? (
+        <p className="notification-empty">
+          Loading stock receipts...
+        </p>
+      ) : allReceipts.length === 0 ? (
+        <p className="notification-empty">
+          No stock receipts found.
+        </p>
+      ) : (
+        <div className="stock-receipts-table-wrap">
+
+          <table className="supplier-table stock-receipts-table">
+            <thead>
+              <tr>
+                <th>PO Number</th>
+                <th>Supplier</th>
+                <th>Received Amount</th>
+                <th>Received Date</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              {allReceipts.map((receipt) => (
+                <tr key={receipt.purchase_order_id}>
+                  <td>
+                    <strong>{receipt.order_no}</strong>
+                  </td>
+
+                  <td>{receipt.supplier_name}</td>
+
+                  <td>
+                    <strong>
+                      Rs. {money(receipt.received_amount)}
+                    </strong>
+                  </td>
+
+                  <td>
+                    {new Date(
+                      String(receipt.received_date).replace(" ", "T")
+                    ).toLocaleString("en-GB")}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+        </div>
+      )}
+
+      <div className="modal-actions">
+        <button
+          type="button"
+          className="cancel-button"
+          onClick={() => setShowAllReceipts(false)}
+        >
+          Close
+        </button>
+      </div>
+
+    </section>
+  </div>
+)}
 
             <form onSubmit={addSupplier}>
               <label>
@@ -786,6 +1304,236 @@ due:
           </section>
         </div>
       )}
+
+      {showPaymentModal && selectedSupplier && (
+  <div
+    className="modal-overlay"
+    onClick={() => setShowPaymentModal(false)}
+  >
+    <section
+      className="supplier-modal"
+      role="dialog"
+      aria-modal="true"
+      onClick={(e) => e.stopPropagation()}
+    >
+      <div className="modal-heading">
+        <h2>Record Supplier Payment</h2>
+
+        <button
+          type="button"
+          onClick={() => setShowPaymentModal(false)}
+        >
+          ×
+        </button>
+      </div>
+
+      <form onSubmit={recordPayment}>
+        <label>
+          Supplier Name
+          <input
+            value={selectedSupplier.company}
+            readOnly
+          />
+        </label>
+
+        <label>
+          Outstanding Balance (Rs.)
+          <input
+            value={money(selectedSupplier.balance)}
+            readOnly
+          />
+        </label>
+
+        <label>
+          Payment Amount (Rs.)
+          <input
+            type="number"
+            min="0.01"
+            max={selectedSupplier.balance}
+            step="0.01"
+            required
+            value={paymentForm.amount}
+            onChange={(e) =>
+              setPaymentForm({
+                ...paymentForm,
+                amount: e.target.value,
+              })
+            }
+            placeholder="Enter payment amount"
+          />
+        </label>
+
+        <label>
+          Payment Date
+          <input
+            type="date"
+            required
+            value={paymentForm.payment_date}
+            onChange={(e) =>
+              setPaymentForm({
+                ...paymentForm,
+                payment_date: e.target.value,
+              })
+            }
+          />
+        </label>
+
+        <label>
+          Payment Method
+          <select
+            value={paymentForm.payment_method}
+            onChange={(e) =>
+              setPaymentForm({
+                ...paymentForm,
+                payment_method: e.target.value,
+              })
+            }
+          >
+            <option value="Cash">Cash</option>
+            <option value="Bank Transfer">Bank Transfer</option>
+            <option value="Cheque">Cheque</option>
+          </select>
+        </label>
+
+        <label>
+          Reference Number (Optional)
+          <input
+            value={paymentForm.reference_number}
+            onChange={(e) =>
+              setPaymentForm({
+                ...paymentForm,
+                reference_number: e.target.value,
+              })
+            }
+            placeholder="Enter reference number"
+          />
+        </label>
+
+        <div className="modal-actions">
+          <button
+            type="button"
+            className="cancel-button"
+            onClick={() => setShowPaymentModal(false)}
+          >
+            Cancel
+          </button>
+
+          <button
+  type="submit"
+  className="add-button"
+  disabled={paymentLoading}
+>
+  {paymentLoading ? "Saving..." : "Save Payment"}
+</button>
+        </div>
+      </form>
+    </section>
+  </div>
+)}
+
+
+{showStatusModal && selectedSupplier && (
+  <div
+    className="modal-overlay"
+    onClick={() => setShowStatusModal(false)}
+  >
+    <section
+      className="supplier-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="manage-status-title"
+      onClick={(e) => e.stopPropagation()}
+    >
+      <div className="modal-heading">
+        <h2 id="manage-status-title">Manage Supplier Status</h2>
+
+        <button
+          type="button"
+          onClick={() => setShowStatusModal(false)}
+        >
+          ×
+        </button>
+      </div>
+
+      <div className="supplier-status-form">
+
+        <label>
+          Supplier Details
+          <input
+            value={selectedSupplier.company}
+            readOnly
+          />
+        </label>
+
+        <div className="status-current-field">
+          <span>Current Status</span>
+
+          <span
+            className={`status-pill ${
+              selectedSupplier.status === "Active" ? "active" : "hold"
+            }`}
+          >
+            {selectedSupplier.status || "Active"}
+          </span>
+        </div>
+
+        <div className="supplier-status-options">
+          <p>Change Supplier Status</p>
+
+          <label>
+            <input
+              type="radio"
+              name="supplier-status"
+              value="Active"
+              checked={newStatus === "Active"}
+              onChange={(e) => setNewStatus(e.target.value)}
+            />
+            Active
+          </label>
+
+          <label>
+            <input
+              type="radio"
+              name="supplier-status"
+              value="On hold"
+              checked={newStatus === "On hold"}
+              onChange={(e) => setNewStatus(e.target.value)}
+            />
+            On Hold
+          </label>
+        </div>
+
+        {newStatus === "On hold" && (
+          <p className="status-help-text">
+            This supplier will not be available for new purchase orders
+            until reactivated.
+          </p>
+        )}
+
+        <div className="modal-actions">
+          <button
+            type="button"
+            className="cancel-button"
+            onClick={() => setShowStatusModal(false)}
+          >
+            Cancel
+          </button>
+
+          <button
+  type="button"
+  className="add-button"
+  onClick={saveSupplierStatus}
+  disabled={statusLoading || newStatus === selectedSupplier.status}
+>
+  {statusLoading ? "Saving..." : "Save Changes"}
+</button>
+        </div>
+
+      </div>
+    </section>
+  </div>
+)}
     </div>
   );
 }
+

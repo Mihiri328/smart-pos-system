@@ -15,6 +15,40 @@ const formatOrder = (row, products = []) => ({
   products,
 });
 
+// GET /api/purchase-orders/options
+// Return active suppliers and available products for the create/edit form.
+const getPurchaseOrderOptions = async (req, res) => {
+  try {
+    const [suppliers] = await db.execute(`
+      SELECT supplier_id, supplier_name
+      FROM suppliers
+      WHERE status = 'Active'
+      ORDER BY supplier_name ASC
+    `);
+
+    const [items] = await db.execute(`
+      SELECT item_id, item_name, unit_cost
+      FROM item
+      WHERE is_archived = 0
+      ORDER BY item_name ASC
+    `);
+
+    res.status(200).json({
+      suppliers,
+      products: items.map((item) => ({
+        itemId: item.item_id,
+        name: item.item_name,
+        price: Number(item.unit_cost || 0),
+      })),
+    });
+  } catch (error) {
+    console.error("Purchase Order Options Error:", error);
+    res.status(500).json({
+      message: "Failed to load suppliers and products.",
+    });
+  }
+};
+
 // GET /api/purchase-orders
 const getPurchaseOrders = async (req, res) => {
   try {
@@ -30,17 +64,20 @@ const getPurchaseOrders = async (req, res) => {
       FROM purchase_orders po
       INNER JOIN suppliers s
         ON po.supplier_id = s.supplier_id
-      ORDER BY po.purchase_order_id ASC
+      ORDER BY
+  CAST(SUBSTRING_INDEX(SUBSTRING_INDEX(po.order_no, '-', 2), '-', -1) AS UNSIGNED) ASC,
+  CAST(SUBSTRING_INDEX(po.order_no, '-', -1) AS UNSIGNED) ASC
     `);
 
     const [details] = await db.execute(`
       SELECT
-        pod.purchase_order_id,
-        pod.item_id,
-        i.item_name,
-        pod.quantity,
-        pod.unit_cost,
-        pod.amount
+  pod.purchase_order_detail_id,
+  pod.purchase_order_id,
+  pod.item_id,
+  i.item_name,
+  pod.quantity,
+  pod.unit_cost,
+  pod.amount
       FROM purchase_order_details pod
       INNER JOIN item i
         ON pod.item_id = i.item_id
@@ -54,11 +91,12 @@ const getPurchaseOrders = async (req, res) => {
             detail.purchase_order_id === order.purchase_order_id
         )
         .map((detail) => ({
-          itemId: detail.item_id,
-          name: detail.item_name,
-          qty: Number(detail.quantity),
-          price: Number(detail.unit_cost),
-        }));
+  detailId: detail.purchase_order_detail_id,
+  itemId: detail.item_id,
+  name: detail.item_name,
+  qty: Number(detail.quantity),
+  price: Number(detail.unit_cost),
+}));
 
       return formatOrder(order, orderProducts);
     });
@@ -66,17 +104,19 @@ const getPurchaseOrders = async (req, res) => {
     res.status(200).json(result);
   } catch (error) {
     console.error("Get Purchase Orders Error:", error);
-    res.status(500).json({ message: "Failed to load purchase orders." });
+    res.status(500).json({
+      message: "Failed to load purchase orders.",
+    });
   }
 };
 
 // POST /api/purchase-orders
 const createPurchaseOrder = async (req, res) => {
   const connection = await db.getConnection();
+  let numberLockAcquired = false;
 
   try {
     const {
-      orderNo,
       supplier,
       orderDate,
       expectedDate,
@@ -84,7 +124,6 @@ const createPurchaseOrder = async (req, res) => {
     } = req.body;
 
     if (
-      !orderNo ||
       !supplier ||
       !orderDate ||
       !expectedDate ||
@@ -104,6 +143,17 @@ const createPurchaseOrder = async (req, res) => {
 
     await connection.beginTransaction();
 
+    // Prevent two simultaneous requests from generating the same PO number.
+    const [lockRows] = await connection.query(
+      "SELECT GET_LOCK('smart_pos_purchase_order_number', 10) AS lockStatus"
+    );
+
+    if (Number(lockRows[0].lockStatus) !== 1) {
+      throw new Error("Could not generate a purchase order number. Please try again.");
+    }
+
+    numberLockAcquired = true;
+
     const [supplierRows] = await connection.execute(
       `SELECT supplier_id
        FROM suppliers
@@ -113,22 +163,37 @@ const createPurchaseOrder = async (req, res) => {
     );
 
     if (supplierRows.length === 0) {
-      throw new Error("Active supplier not found. Please enter an existing supplier name.");
+      throw new Error("Active supplier not found. Please select an active supplier.");
     }
 
     const supplierId = supplierRows[0].supplier_id;
+    const poYear = new Date().getFullYear();
+    const poPrefix = `PO-${poYear}-`;
 
-    const [existingOrders] = await connection.execute(
-      `SELECT purchase_order_id
-       FROM purchase_orders
-       WHERE order_no = ?
-       LIMIT 1`,
-      [orderNo.trim()]
-    );
+    
+const [existingOrders] = await connection.execute(
+  `SELECT order_no
+   FROM purchase_orders
+   WHERE order_no LIKE ?`,
+  [`${poPrefix}%`]
+);
 
-    if (existingOrders.length > 0) {
-      throw new Error("This purchase order number already exists.");
-    }
+// Collect all currently used PO numbers for this year.
+const usedNumbers = new Set(
+  existingOrders
+    .map((order) => Number(order.order_no.split("-").pop()))
+    .filter((number) => Number.isInteger(number) && number > 0)
+);
+
+// Find the smallest available PO number.
+let nextNumber = 1;
+
+while (usedNumbers.has(nextNumber)) {
+  nextNumber++;
+}
+
+const orderNo = `${poPrefix}${String(nextNumber).padStart(3, "0")}`;
+
 
     let subtotal = 0;
     const validatedProducts = [];
@@ -154,9 +219,13 @@ const createPurchaseOrder = async (req, res) => {
       }
 
       const item = itemRows[0];
-      const unitCost = Number(item.unit_cost);
-      const lineAmount = quantity * unitCost;
+      const unitCost = Number(product.price);
 
+      if (!Number.isFinite(unitCost) || unitCost <= 0) {
+        throw new Error(`Please enter a valid unit price for ${item.item_name}.`);
+      }
+
+      const lineAmount = quantity * unitCost;
       subtotal += lineAmount;
 
       validatedProducts.push({
@@ -167,15 +236,15 @@ const createPurchaseOrder = async (req, res) => {
       });
     }
 
-    // The existing Purchase Order UI applies 11.8% tax.
-    const totalAmount = subtotal * 1.118;
+    // No tax is added. Total amount is the product subtotal.
+    const totalAmount = subtotal;
 
-    const [insertOrder] = await connection.execute(
+    await connection.execute(
       `INSERT INTO purchase_orders
        (order_no, supplier_id, order_date, expected_date, total_amount, status)
        VALUES (?, ?, ?, ?, ?, 'Pending')`,
       [
-        orderNo.trim(),
+        orderNo,
         supplierId,
         orderDate,
         expectedDate,
@@ -183,13 +252,23 @@ const createPurchaseOrder = async (req, res) => {
       ]
     );
 
+    const [insertedOrder] = await connection.execute(
+      `SELECT purchase_order_id
+       FROM purchase_orders
+       WHERE order_no = ?
+       LIMIT 1`,
+      [orderNo]
+    );
+
+    const purchaseOrderId = insertedOrder[0].purchase_order_id;
+
     for (const product of validatedProducts) {
       await connection.execute(
         `INSERT INTO purchase_order_details
          (purchase_order_id, item_id, quantity, received_quantity, unit_cost, amount)
          VALUES (?, ?, ?, 0, ?, ?)`,
         [
-          insertOrder.insertId,
+          purchaseOrderId,
           product.itemId,
           product.quantity,
           product.unitCost.toFixed(2),
@@ -202,13 +281,27 @@ const createPurchaseOrder = async (req, res) => {
 
     res.status(201).json({
       message: "Purchase order created successfully.",
-      orderNo: orderNo.trim(),
+      orderNo,
     });
   } catch (error) {
     await connection.rollback();
+
     console.error("Create Purchase Order Error:", error);
-    res.status(400).json({ message: error.message || "Failed to create purchase order." });
+
+    res.status(400).json({
+      message: error.message || "Failed to create purchase order.",
+    });
   } finally {
+    if (numberLockAcquired) {
+      try {
+        await connection.query(
+          "SELECT RELEASE_LOCK('smart_pos_purchase_order_number')"
+        );
+      } catch (lockError) {
+        console.error("Purchase Order Number Lock Release Error:", lockError);
+      }
+    }
+
     connection.release();
   }
 };
@@ -226,9 +319,15 @@ const updatePurchaseOrder = async (req, res) => {
       products,
     } = req.body;
 
-    if (!supplier || !orderDate || !expectedDate) {
+    if (
+      !supplier ||
+      !orderDate ||
+      !expectedDate ||
+      !Array.isArray(products) ||
+      products.length === 0
+    ) {
       return res.status(400).json({
-        message: "Please provide supplier and date details.",
+        message: "Please provide supplier, dates and at least one product.",
       });
     }
 
@@ -265,86 +364,81 @@ const updatePurchaseOrder = async (req, res) => {
     );
 
     if (supplierRows.length === 0) {
-      throw new Error("Active supplier not found. Please enter an existing supplier name.");
+      throw new Error("Active supplier not found. Please select an active supplier.");
     }
 
     const purchaseOrderId = orders[0].purchase_order_id;
+    let subtotal = 0;
+    const validatedProducts = [];
+
+    for (const product of products) {
+      const itemId = Number(product.itemId);
+      const quantity = Number(product.qty);
+
+      if (!itemId || !Number.isFinite(quantity) || quantity <= 0) {
+        throw new Error("Invalid product or quantity.");
+      }
+
+      const [itemRows] = await connection.execute(
+        `SELECT item_id, item_name
+         FROM item
+         WHERE item_id = ? AND is_archived = 0
+         LIMIT 1`,
+        [itemId]
+      );
+
+      if (itemRows.length === 0) {
+        throw new Error(`Product with ID ${itemId} was not found.`);
+      }
+
+      const unitCost = Number(product.price);
+
+      if (!Number.isFinite(unitCost) || unitCost <= 0) {
+        throw new Error(`Please enter a valid unit price for ${itemRows[0].item_name}.`);
+      }
+
+      const lineAmount = quantity * unitCost;
+      subtotal += lineAmount;
+
+      validatedProducts.push({
+        itemId,
+        quantity,
+        unitCost,
+        lineAmount,
+      });
+    }
 
     await connection.execute(
       `UPDATE purchase_orders
-       SET supplier_id = ?, order_date = ?, expected_date = ?
+       SET supplier_id = ?, order_date = ?, expected_date = ?, total_amount = ?
        WHERE purchase_order_id = ?`,
       [
         supplierRows[0].supplier_id,
         orderDate,
         expectedDate,
+        subtotal.toFixed(2),
         purchaseOrderId,
       ]
     );
 
-    if (Array.isArray(products) && products.length > 0) {
-      let subtotal = 0;
-      const validatedProducts = [];
+    await connection.execute(
+      `DELETE FROM purchase_order_details
+       WHERE purchase_order_id = ?`,
+      [purchaseOrderId]
+    );
 
-      for (const product of products) {
-        const itemId = Number(product.itemId);
-        const quantity = Number(product.qty);
-
-        if (!itemId || !Number.isFinite(quantity) || quantity <= 0) {
-          throw new Error("Invalid product or quantity.");
-        }
-
-        const [itemRows] = await connection.execute(
-          `SELECT item_id, unit_cost
-           FROM item
-           WHERE item_id = ? AND is_archived = 0
-           LIMIT 1`,
-          [itemId]
-        );
-
-        if (itemRows.length === 0) {
-          throw new Error(`Product with ID ${itemId} was not found.`);
-        }
-
-        const unitCost = Number(itemRows[0].unit_cost);
-        const lineAmount = quantity * unitCost;
-
-        subtotal += lineAmount;
-
-        validatedProducts.push({
-          itemId,
-          quantity,
-          unitCost,
-          lineAmount,
-        });
-      }
-
+    for (const product of validatedProducts) {
       await connection.execute(
-        `DELETE FROM purchase_order_details
-         WHERE purchase_order_id = ?`,
-        [purchaseOrderId]
-      );
-
-      for (const product of validatedProducts) {
-        await connection.execute(
-          `INSERT INTO purchase_order_details
-           (purchase_order_id, item_id, quantity, received_quantity, unit_cost, amount)
-           VALUES (?, ?, ?, 0, ?, ?)`,
-          [
-            purchaseOrderId,
-            product.itemId,
-            product.quantity,
-            product.unitCost.toFixed(2),
-            product.lineAmount.toFixed(2),
-          ]
-        );
-      }
-
-      await connection.execute(
-        `UPDATE purchase_orders
-         SET total_amount = ?
-         WHERE purchase_order_id = ?`,
-        [(subtotal * 1.118).toFixed(2), purchaseOrderId]
+        `INSERT INTO purchase_order_details
+         (purchase_order_id, item_id, quantity, received_quantity, unit_cost, amount)
+         VALUES (?, ?, ?, 0, ?, ?)`,
+        [
+          purchaseOrderId,
+          product.itemId,
+          product.quantity,
+          product.unitCost.toFixed(2),
+          product.lineAmount.toFixed(2),
+        ]
       );
     }
 
@@ -355,8 +449,12 @@ const updatePurchaseOrder = async (req, res) => {
     });
   } catch (error) {
     await connection.rollback();
+
     console.error("Update Purchase Order Error:", error);
-    res.status(400).json({ message: error.message || "Failed to update purchase order." });
+
+    res.status(400).json({
+      message: error.message || "Failed to update purchase order.",
+    });
   } finally {
     connection.release();
   }
@@ -404,8 +502,12 @@ const deletePurchaseOrder = async (req, res) => {
     });
   } catch (error) {
     await connection.rollback();
+
     console.error("Delete Purchase Order Error:", error);
-    res.status(400).json({ message: error.message || "Failed to delete purchase order." });
+
+    res.status(400).json({
+      message: error.message || "Failed to delete purchase order.",
+    });
   } finally {
     connection.release();
   }
@@ -434,7 +536,10 @@ const cancelPurchaseOrder = async (req, res) => {
     });
   } catch (error) {
     console.error("Cancel Purchase Order Error:", error);
-    res.status(500).json({ message: "Failed to cancel purchase order." });
+
+    res.status(500).json({
+      message: "Failed to cancel purchase order.",
+    });
   }
 };
 
@@ -466,8 +571,9 @@ const receivePurchaseOrder = async (req, res) => {
       throw new Error("Only pending purchase orders can be received.");
     }
 
+    // Get product quantity and unit cost from the purchase order.
     const [details] = await connection.execute(
-      `SELECT item_id, quantity, received_quantity
+      `SELECT item_id, quantity, received_quantity, unit_cost
        FROM purchase_order_details
        WHERE purchase_order_id = ?`,
       [order.purchase_order_id]
@@ -483,23 +589,31 @@ const receivePurchaseOrder = async (req, res) => {
         Number(detail.received_quantity || 0);
 
       if (remainingQuantity > 0) {
+        // Update inventory stock AND latest purchase unit cost.
         await connection.execute(
           `UPDATE item
-           SET quantity = quantity + ?
+           SET quantity = quantity + ?,
+               unit_cost = ?
            WHERE item_id = ?`,
-          [remainingQuantity, detail.item_id]
+          [
+            remainingQuantity,
+            Number(detail.unit_cost),
+            detail.item_id
+          ]
         );
       }
 
+      // Update received quantity in purchase order details.
       await connection.execute(
         `UPDATE purchase_order_details
          SET received_quantity = quantity
-         WHERE purchase_order_id = ? AND item_id = ?`,
+         WHERE purchase_order_id = ?
+           AND item_id = ?`,
         [order.purchase_order_id, detail.item_id]
       );
     }
 
-    // Update purchase order status and actual received date
+    // Mark purchase order as received.
     await connection.execute(
       `UPDATE purchase_orders
        SET status = 'Received',
@@ -511,7 +625,7 @@ const receivePurchaseOrder = async (req, res) => {
     await connection.commit();
 
     res.status(200).json({
-      message: "Stock received and inventory updated successfully.",
+      message: "Stock received and inventory unit costs updated successfully."
     });
 
   } catch (error) {
@@ -520,7 +634,115 @@ const receivePurchaseOrder = async (req, res) => {
     console.error("Receive Purchase Order Error:", error);
 
     res.status(400).json({
-      message: error.message || "Failed to receive stock.",
+      message: error.message || "Failed to receive stock."
+    });
+
+  } finally {
+    connection.release();
+  }
+};
+
+
+
+// PATCH /api/purchase-orders/:orderNo/unit-prices
+// Correct unit prices of received purchase orders only.
+const updateReceivedOrderPrices = async (req, res) => {
+  const connection = await db.getConnection();
+
+  try {
+    const { orderNo } = req.params;
+    const { products } = req.body;
+
+    if (!Array.isArray(products) || products.length === 0) {
+      throw new Error("Please provide valid product prices.");
+    }
+
+    await connection.beginTransaction();
+
+    const [orders] = await connection.execute(
+      `SELECT purchase_order_id, status
+       FROM purchase_orders
+       WHERE order_no = ?
+       FOR UPDATE`,
+      [orderNo]
+    );
+
+    if (orders.length === 0) {
+      throw new Error("Purchase order not found.");
+    }
+
+    const order = orders[0];
+
+    if (order.status !== "Received") {
+      throw new Error("Only received purchase orders can have their prices corrected.");
+    }
+
+    let totalAmount = 0;
+
+    for (const product of products) {
+      const detailId = Number(product.detailId);
+      const unitPrice = Number(product.price);
+
+      if (
+        !Number.isInteger(detailId) ||
+        detailId <= 0 ||
+        !Number.isFinite(unitPrice) ||
+        unitPrice <= 0
+      ) {
+        throw new Error("Please enter valid unit prices.");
+      }
+
+      const [details] = await connection.execute(
+        `SELECT quantity
+         FROM purchase_order_details
+         WHERE purchase_order_detail_id = ?
+         AND purchase_order_id = ?`,
+        [detailId, order.purchase_order_id]
+      );
+
+      if (details.length === 0) {
+        throw new Error("A purchase order product could not be found.");
+      }
+
+      const quantity = Number(details[0].quantity);
+      const lineAmount = quantity * unitPrice;
+
+      await connection.execute(
+        `UPDATE purchase_order_details
+         SET unit_cost = ?, amount = ?
+         WHERE purchase_order_detail_id = ?
+         AND purchase_order_id = ?`,
+        [
+          unitPrice.toFixed(2),
+          lineAmount.toFixed(2),
+          detailId,
+          order.purchase_order_id,
+        ]
+      );
+
+      totalAmount += lineAmount;
+    }
+
+    await connection.execute(
+      `UPDATE purchase_orders
+       SET total_amount = ?
+       WHERE purchase_order_id = ?`,
+      [totalAmount.toFixed(2), order.purchase_order_id]
+    );
+
+    await connection.commit();
+
+    res.status(200).json({
+      message: "Received purchase order prices updated successfully.",
+    });
+
+  } catch (error) {
+    await connection.rollback();
+
+    console.error("Update Received PO Prices Error:", error);
+
+    res.status(400).json({
+      message: error.message || "Failed to update received purchase order prices.",
     });
 
   } finally {
@@ -530,10 +752,12 @@ const receivePurchaseOrder = async (req, res) => {
 
 
 module.exports = {
+  getPurchaseOrderOptions,
   getPurchaseOrders,
   createPurchaseOrder,
   updatePurchaseOrder,
   deletePurchaseOrder,
   cancelPurchaseOrder,
   receivePurchaseOrder,
+  updateReceivedOrderPrices,
 };

@@ -19,7 +19,6 @@ import {
   Download,
   ChevronLeft,
   ChevronRight,
-  Pencil,
 
   AlertTriangle, 
   PackageX,
@@ -379,23 +378,16 @@ export default function Inventory({ onNavigate, onLogout }) {
   const [filter, setFilter] = useState("All");
   const [sort, setSort] = useState({ key: "id", direction: "asc" });
   const [page, setPage] = useState(1);
-  const [selected, setSelected] = useState([]);
-  const [modal, setModal] = useState("");
   const [notice, setNotice] = useState("");
-  const [editingItem, setEditingItem] = useState(null);
-  const [reorderQuantity, setReorderQuantity] = useState("50");
   const [mobileMenu, setMobileMenu] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
   const [salesCategoryData, setSalesCategoryData] = useState([]);
 const [monthlySalesData, setMonthlySalesData] = useState([]);
 
   const [form, setForm] = useState({
-    name: "",
-    category: "Grains & Rice",
-    cost: "",
-    price: "",
-    stock: "",
-  });
+  category: "Grains & Rice",
+  price: "",
+});
 
   useEffect(() => {
   const loadInventoryProducts = async () => {
@@ -596,67 +588,9 @@ const attentionCount = lowStockCount + outOfStockCount;
   }
 
 
-  const openEdit = (item) => {
-    setEditingItem(item);
-    setForm({
-      name: item.name,
-      category: item.category,
-      cost: String(item.cost),
-      price: String(item.price),
-      stock: String(item.stock),
-    });
-    setModal("product");
-  };
+  
 
 
-const saveProduct = async (e) => {
-  e.preventDefault();
-
-  if (!editingItem) {
-    return;
-  }
-
-  try {
-    const response = await fetch(
-      `http://localhost:5000/api/inventory/${editingItem.id}`,
-      {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          cost: Number(form.cost),
-        }),
-      }
-    );
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(data.message || "Failed to update Unit Cost.");
-    }
-
-    setItems((prevItems) =>
-      prevItems.map((item) =>
-        item.id === editingItem.id
-          ? {
-              ...item,
-              cost: Number(data.item.cost),
-            }
-          : item
-      )
-    );
-
-    setEditingItem(null);
-    setModal("");
-
-    setNotice("Unit Cost updated successfully!");
-
-  } catch (error) {
-    console.error("Update Unit Cost error:", error);
-    setNotice(error.message);
-  }
-};
 
 
   
@@ -669,13 +603,7 @@ const saveProduct = async (e) => {
     setPage(1);
   };
 
-  const toggleSelected = (id) => {
-    setSelected((previous) =>
-      previous.includes(id)
-        ? previous.filter((itemId) => itemId !== id)
-        : [...previous, id]
-    );
-  };
+  
 
   const exportCSV = () => {
     const headers = [
@@ -721,158 +649,6 @@ const saveProduct = async (e) => {
 
     setNotice("Inventory exported successfully.");
   };
-
-  const handleBatchEdit = () => {
-    if (!selected.length) {
-      setNotice("Select products from the table first.");
-      return;
-    }
-
-    setForm({
-      name: "",
-      category: "",
-      cost: "",
-      price: "",
-      stock: "",
-    });
-
-    setModal("batch");
-  };
-
-  
-const applyBatchEdit = async (event) => {
-  event.preventDefault();
-
-  const stockValue = form.stock.trim();
-  const categoryValue = form.category.trim();
-
-  // Prepare only the fields entered by the user
-  const updateData = {
-    ids: selected,
-  };
-
-  if (stockValue !== "") {
-    updateData.stock = Number(stockValue);
-  }
-
-  if (categoryValue !== "") {
-    updateData.category = categoryValue;
-  }
-
-  try {
-    const response = await fetch(
-      "http://localhost:5000/api/inventory/batch-update",
-      {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(updateData),
-      }
-    );
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(
-        data.message || "Failed to update selected products."
-      );
-    }
-
-    // Update frontend with database values
-    setItems((previousItems) =>
-      previousItems.map((item) => {
-        const updatedItem = data.items.find(
-          (updated) => updated.id === item.id
-        );
-
-        if (!updatedItem) return item;
-
-        return {
-          ...item,
-          category: updatedItem.category,
-          stock: Number(updatedItem.stock) || 0,
-        };
-      })
-    );
-
-    setSelected([]);
-    setModal("");
-    setNotice(data.message || "Selected products updated successfully.");
-
-  } catch (error) {
-    console.error("Batch update error:", error);
-    setNotice(error.message);
-  }
-};
-
-
-  const startReorder = () => {
-    const lowItems = items.filter((item) =>
-      ["Low Stock", "Reorder", "Out of Stock"].includes(getStatus(item))
-    );
-
-    if (lowItems.length === 0) {
-      setNotice("No items currently require reordering.");
-      return;
-    }
-
-    setModal("reorder");
-  };
-
-  
-const confirmReorder = async () => {
-  const quantity = Math.max(1, Number(reorderQuantity) || 50);
-
-  try {
-    const response = await fetch(
-      "http://localhost:5000/api/inventory/restock",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ quantity }),
-      }
-    );
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(
-        data.message || "Failed to restock products."
-      );
-    }
-
-    // Update frontend with database values
-    setItems((previousItems) =>
-      previousItems.map((item) => {
-        const updatedItem = data.items.find(
-          (updated) => updated.id === item.id
-        );
-
-        if (!updatedItem) return item;
-
-        return {
-          ...item,
-          stock: Number(updatedItem.stock) || 0,
-        };
-      })
-    );
-
-    setModal("");
-
-    setNotice(
-      data.updatedCount > 0
-        ? `${quantity} units added to ${data.updatedCount} products successfully.`
-        : "No products currently require restocking."
-    );
-
-  } catch (error) {
-    console.error("Restock error:", error);
-    setNotice(error.message);
-  }
-};
 
 
   return (
@@ -1039,16 +815,6 @@ const confirmReorder = async () => {
 
         <section className="inv-content">
 
-  <div className="inv-quick-actions">
-    <button
-      type="button"
-      className="inv-secondary"
-      onClick={startReorder}
-    >
-      Restock Products
-    </button>
-  </div>
-
   {/* Summary cards */}
   <section className="inv-stat-cards">
 
@@ -1143,61 +909,12 @@ const confirmReorder = async () => {
                 </div>
               </div>
 
-              {selected.length > 0 && (
-                <div className="inv-selection-bar">
-                  <span>{selected.length} products selected</span>
-                  <button className="inv-secondary" onClick={handleBatchEdit}>
-                    Update Selected Products
-                  </button>
-                  <button
-                    className="inv-secondary"
-                    onClick={() => setSelected([])}
-                  >
-                    Deselect All
-                  </button>
-                </div>
-              )}
 
               <div className="inv-table-card">
                 <div className="inv-table-scroll">
                   <table className="inv-table">
                     <thead>
                       <tr>
-                        <th className="inv-select-col">
-                          <input
-                            type="checkbox"
-                            aria-label="Select all products on this page"
-                            checked={
-                              visibleItems.length > 0 &&
-                              visibleItems.every((item) =>
-                                selected.includes(item.id)
-                              )
-                            }
-                            onChange={() => {
-                              const allSelected = visibleItems.every((item) =>
-                                selected.includes(item.id)
-                              );
-
-                              setSelected((previous) =>
-                                allSelected
-                                  ? previous.filter(
-                                      (id) =>
-                                        !visibleItems.some(
-                                          (item) => item.id === id
-                                        )
-                                    )
-                                  : [
-                                      ...new Set([
-                                        ...previous,
-                                        ...visibleItems.map(
-                                          (item) => item.id
-                                        ),
-                                      ]),
-                                    ]
-                              );
-                            }}
-                          />
-                        </th>
 
                         {[
   ["productId", "Product ID"],
@@ -1225,7 +942,7 @@ const confirmReorder = async () => {
                           </th>
                         ))}
 
-                       <th>Action</th>
+                       
 
                       
                       </tr>
@@ -1237,14 +954,6 @@ const confirmReorder = async () => {
 
                         return (
                           <tr key={item.id}>
-                            <td>
-                              <input
-                                type="checkbox"
-                                aria-label={`Select ${item.name}`}
-                                checked={selected.includes(item.id)}
-                                onChange={() => toggleSelected(item.id)}
-                              />
-                            </td>
 
                             <td>{item.productId}</td>
 <td className="inv-product-name">{item.name}</td>
@@ -1272,26 +981,14 @@ const confirmReorder = async () => {
                                 {status}
                               </span>
                             </td>
-                             {/* Action */}
-                                <td>
-                                  {/* Edit Product */}
-                                <button
-                                  type="button"
-                                  className="pm-action-btn edit"
-                                  title="Edit product"
-                                  aria-label={`Edit ${item.name}`}
-                                  onClick={() => openEdit(item)}
-                                >
-                                  <Pencil size={17} />
-                                </button>
-                                </td>
+                             
                           </tr>
                         );
                       })}
 
                       {visibleItems.length === 0 && (
                         <tr>
-                          <td colSpan="10" className="inv-empty">
+                          <td colSpan="07" className="inv-empty">
                             No inventory items found.
                           </td>
                         </tr>
@@ -1386,216 +1083,6 @@ const confirmReorder = async () => {
           
         </section>
       </main>
-
-      {/* Add / Edit / Batch / Reorder modal */}
-      {modal && (
-        <div
-          className="inv-modal-overlay"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setModal("");
-          }}
-        >
-          <div className="inv-modal">
-            <div className="inv-modal-heading">
-              <h2>
-                {modal === "product"
-                  ? editingItem
-                    ? "Edit Inventory Item"
-                    : "Add New Product"
-                  : modal === "batch"
-                  ? "Update Selected Products"
-                  : "Restock Products"}
-              </h2>
-
-              <button
-                type="button"
-                onClick={() => setModal("")}
-                aria-label="Close modal"
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            {modal === "product" && (
-              <form onSubmit={saveProduct}>
-                <div className="inv-form-grid">
-                  <label>
-                    Product Name *
-                    <input
-                      required
-                      value={form.name}
-                      onChange={(event) =>
-                        setForm({ ...form, name: event.target.value })
-                      }
-                    />
-                  </label>
-
-
-                  <label>
-                    Category
-                    <select
-  value={form.category}
-  onChange={(event) =>
-    setForm({ ...form, category: event.target.value })
-  }
->
-  {inventoryCategories.map((category) => (
-    <option key={category} value={category}>
-      {category}
-    </option>
-  ))}
-</select>
-                  </label>
-
-                  <label>
-                    Unit Cost (Rs.)
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={form.cost}
-                      onChange={(event) =>
-                        setForm({ ...form, cost: event.target.value })
-                      }
-                    />
-                  </label>
-
-                  <label>
-                    Unit Price (Rs.)
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={form.price}
-                      onChange={(event) =>
-                        setForm({ ...form, price: event.target.value })
-                      }
-                    />
-                  </label>
-
-                  <label>
-                    Current Stock
-                    <input
-                      type="number"
-                      min="0"
-                      value={form.stock}
-                      onChange={(event) =>
-                        setForm({ ...form, stock: event.target.value })
-                      }
-                    />
-                  </label>
-                </div>
-
-                <div className="inv-modal-actions">
-                  <button
-                    type="button"
-                    className="inv-secondary"
-                    onClick={() => setModal("")}
-                  >
-                    Cancel
-                  </button>
-
-                  <button className="inv-primary" type="submit">
-                    {editingItem ? "Save Changes" : "Add Product"}
-                  </button>
-                </div>
-              </form>
-            )}
-
-            {modal === "batch" && (
-              <form onSubmit={applyBatchEdit}>
-                <p>
-  You have selected {selected.length} products. You can update
-  the category or stock quantity for all selected products at once.
-  Leave a field empty if you do not want to change that information.
-</p>
-
-                <div className="inv-form-grid">
-                  <label>
-  Change Category
-  <input
-    placeholder="Enter a new category (optional)"
-    value={form.category}
-    onChange={(event) =>
-      setForm({ ...form, category: event.target.value })
-    }
-  />
-</label>
-
-                  <label>
-  Change Stock Quantity
-  <input
-    type="number"
-    min="0"
-    placeholder="Enter new stock quantity (optional)"
-    value={form.stock}
-    onChange={(event) =>
-      setForm({ ...form, stock: event.target.value })
-    }
-  />
-</label>
-                </div>
-
-                <div className="inv-modal-actions">
-                  <button
-                    type="button"
-                    className="inv-secondary"
-                    onClick={() => setModal("")}
-                  >
-                    Cancel
-                  </button>
-
-                  <button className="inv-primary" type="submit">
-                    Apply Changes
-                  </button>
-                </div>
-              </form>
-            )}
-
-            {modal === "reorder" && (
-              <div>
-                <p>
-  Some products in your inventory are running low or are out of stock.
-  Enter the quantity you want to add to each of these products.
-  The same quantity will be added to every product that needs restocking.
-</p>
-
-<p>
-  <strong>Note:</strong> This is a demonstration only. It updates
-  the stock quantities in the inventory. It does not create a
-  purchase order or contact a supplier.
-</p>
-
-                <label className="inv-reorder-label">
-                  Quantity to add to each product
-                  <input
-                    type="number"
-                    min="1"
-                    value={reorderQuantity}
-                    onChange={(event) =>
-                      setReorderQuantity(event.target.value)
-                    }
-                  />
-                </label>
-
-                <div className="inv-modal-actions">
-                  <button
-                    type="button"
-                    className="inv-secondary"
-                    onClick={() => setModal("")}
-                  >
-                    Cancel
-                  </button>
-
-                  <button className="inv-primary" onClick={confirmReorder}>
-                    Confirm Stock Update
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
     </div>
   );
 }

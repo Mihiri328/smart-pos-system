@@ -2,6 +2,7 @@ const express = require("express");
 const router = express.Router();
 
 const {
+  getPurchaseOrderOptions,
   getPurchaseOrders,
   createPurchaseOrder,
   updatePurchaseOrder,
@@ -10,6 +11,7 @@ const {
   receivePurchaseOrder,
 } = require("../controllers/purchaseOrderController");
 
+router.get("/options", getPurchaseOrderOptions);
 router.get("/", getPurchaseOrders);
 router.post("/", createPurchaseOrder);
 router.put("/:orderNo", updatePurchaseOrder);

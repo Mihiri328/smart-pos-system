@@ -33,7 +33,7 @@ exports.getInventoryItems = async (req, res) => {
 exports.updateInventoryItem = async (req, res) => {
   try {
     const { id } = req.params;
-    const { cost, stock, category } = req.body;
+const { cost, price, stock, category } = req.body;
 
     // Validate item ID
     if (!Number.isInteger(Number(id)) || Number(id) <= 0) {
@@ -52,6 +52,16 @@ exports.updateInventoryItem = async (req, res) => {
       });
     }
 
+    // Validate Unit Price
+if (
+  price !== undefined &&
+  (price === "" || !Number.isFinite(Number(price)) || Number(price) < 0)
+) {
+  return res.status(400).json({
+    message: "Unit Price must be a valid non-negative number."
+  });
+}
+
     // Validate Stock
     if (
       stock !== undefined &&
@@ -65,10 +75,10 @@ exports.updateInventoryItem = async (req, res) => {
     const updates = [];
     const values = [];
 
-    if (cost !== undefined) {
-      updates.push("unit_cost = ?");
-      values.push(Number(cost));
-    }
+    if (price !== undefined) {
+  updates.push("unit_price = ?");
+  values.push(Number(price));
+}
 
     if (stock !== undefined) {
       updates.push("quantity = ?");

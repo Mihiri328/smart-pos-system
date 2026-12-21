@@ -165,14 +165,13 @@ exports.getSupplierSummary = async (req, res) => {
       FROM suppliers
     `);
 
-    // Upcoming pending deliveries
-    const [deliverySummary] = await db.execute(`
-      SELECT
-        COUNT(*) AS upcomingDeliveries
-      FROM purchase_orders
-      WHERE status = 'Pending'
-        AND expected_date >= CURDATE()
-    `);
+   // Upcoming pending deliveries
+const [deliverySummary] = await db.execute(`
+  SELECT
+    COUNT(*) AS upcomingDeliveries
+  FROM purchase_orders
+  WHERE status = 'Pending'
+`);
 
     res.status(200).json({
       totalSuppliers: supplierSummary[0].totalSuppliers || 0,

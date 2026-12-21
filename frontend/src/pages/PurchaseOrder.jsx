@@ -18,6 +18,7 @@ import {
   Plus,
   Pencil,
   Trash2,
+  Search,
 } from "lucide-react";
 
 import logo from "../img/Dark logo.jpeg";
@@ -162,8 +163,11 @@ export default function PurchaseOrder({
   const [notice, setNotice] = useState("");
   const [showNotifications, setShowNotifications] = useState(false);
 
-  const [products, setProducts] = useState(defaultProducts);
-  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [products, setProducts] = useState([]);
+const [availableSuppliers, setAvailableSuppliers] = useState([]);
+const [availableProducts, setAvailableProducts] = useState([]);
+const [showCreateForm, setShowCreateForm] = useState(false);
+
 
   const API_URL = "http://localhost:5000/api/purchase-orders";
 
@@ -182,25 +186,43 @@ const loadPurchaseOrders = async () => {
     setSelectedId((currentId) => {
       if (data.length === 0) return null;
 
-      const stillExists = data.some((order) => order.id === currentId);
+      const stillExists = data.some(
+        (order) => order.id === currentId
+      );
 
       return stillExists ? currentId : data[0].id;
     });
 
-    if (data.length > 0) {
-      const selected = data.find((order) => order.id === selectedId) || data[0];
-      setProducts(selected.products || []);
-    } else {
-      setProducts(defaultProducts);
-    }
+    return data;
   } catch (error) {
     console.error("Purchase Orders Loading Error:", error);
     setNotice(error.message);
+    return [];
   }
 };
 
 useEffect(() => {
-  loadPurchaseOrders();
+  const loadPageData = async () => {
+    try {
+      const response = await fetch(`${API_URL}/options`);
+
+      if (!response.ok) {
+        throw new Error("Failed to load suppliers and products.");
+      }
+
+      const data = await response.json();
+
+      setAvailableSuppliers(data.suppliers || []);
+      setAvailableProducts(data.products || []);
+
+      await loadPurchaseOrders();
+    } catch (error) {
+      console.error("Purchase Order Options Error:", error);
+      setNotice(error.message);
+    }
+  };
+
+  loadPageData();
 }, []);
 
   const selectedOrder =
@@ -215,14 +237,15 @@ useEffect(() => {
     products: [],
   };
 
-  const subtotal = products.reduce(
-    (sum, product) =>
-      sum + Number(product.qty || 0) * Number(product.price || 0),
-    0
-  );
+  const selectedProducts = selectedOrder.products || [];
 
-  const tax = subtotal * 0.118;
-  const grandTotal = subtotal + tax;
+const subtotal = selectedProducts.reduce(
+  (sum, product) =>
+    sum + Number(product.qty || 0) * Number(product.price || 0),
+  0
+);
+
+const grandTotal = subtotal;
 
   const filteredOrders = useMemo(
     () =>
@@ -239,23 +262,14 @@ useEffect(() => {
   ).length;
 
   const resetForm = () => {
-    const nextNumber =
-      Math.max(
-        0,
-        ...orders.map((order) =>
-          Number(order.id.split("-").pop())
-        )
-      ) + 1;
-
-    setSupplier("");
-    setPoNumber("");
-    const today = getLocalDateString();
-
-       setOrderDate("");
-       setExpectedDate("");
-    setEditingId(null);
-    setShowCreateForm(false);
-  };
+  setSupplier("");
+  setPoNumber("");
+  setOrderDate("");
+  setExpectedDate("");
+  setProducts([]);
+  setEditingId(null);
+  setShowCreateForm(false);
+};
 
   const handleNavigation = (item) => {
   setMobileMenu(false);
@@ -279,7 +293,7 @@ useEffect(() => {
   const handleSubmit = async (event) => {
   event.preventDefault();
 
-  if (!supplier || !poNumber || !orderDate || !expectedDate) {
+  if (!supplier || !orderDate || !expectedDate) {
     setNotice("Please fill in all required fields.");
     return;
   }
@@ -294,14 +308,26 @@ useEffect(() => {
     return;
   }
 
+  const invalidProduct = products.some(
+    (product) =>
+      !product.itemId ||
+      Number(product.qty) <= 0 ||
+      Number(product.price) <= 0
+  );
+
+  if (invalidProduct) {
+    setNotice("Please check the selected products, quantities and unit prices.");
+    return;
+  }
+
   const orderData = {
-    orderNo: poNumber.trim(),
     supplier: supplier.trim(),
     orderDate,
     expectedDate,
     products: products.map((product) => ({
-      itemId: product.itemId,
+      itemId: Number(product.itemId),
       qty: Number(product.qty),
+      price: Number(product.price),
     })),
   };
 
@@ -324,31 +350,45 @@ useEffect(() => {
     const result = await response.json();
 
     if (!response.ok) {
-      throw new Error(result.message || "Unable to save purchase order.");
+      throw new Error(
+        result.message || "Unable to save purchase order."
+      );
     }
 
     const refreshedOrders = await loadPurchaseOrders();
 
-if (!isEditing) {
-  const newOrder = refreshedOrders.find(
-    (order) => order.id === poNumber.trim()
-  );
+    if (!isEditing && result.orderNo) {
+      setSelectedId(result.orderNo);
 
-  setSelectedId(poNumber.trim());
+      const newOrder = refreshedOrders.find(
+        (order) => order.id === result.orderNo
+      );
 
-  if (newOrder) {
-    setProducts(newOrder.products || []);
-  }
-}
+      if (newOrder) {
+        setProducts(newOrder.products || []);
+      }
+    }
 
-    setNotice(result.message || "Purchase order saved successfully.");
+    if (isEditing) {
+      setSelectedId(editingId);
+    }
+
+    setNotice(
+      result.message || "Purchase order saved successfully."
+    );
+
     resetForm();
+
+    if (isEditing) {
+      setSelectedId(editingId);
+    } else if (result.orderNo) {
+      setSelectedId(result.orderNo);
+    }
   } catch (error) {
     console.error("Save Purchase Order Error:", error);
     setNotice(error.message);
   }
 };
-
   const handleEdit = (order) => {
   setEditingId(order.id);
   setSelectedId(order.id);
@@ -358,11 +398,15 @@ if (!isEditing) {
   setOrderDate(order.orderDate);
   setExpectedDate(order.expectedDate);
 
-  setProducts(order.products || []);
-  return data;
+  setProducts(
+    (order.products || []).map((product) => ({
+      ...product,
+      price: Number(product.price),
+    }))
+  );
+
   setShowCreateForm(true);
 };
-
   const handleCancel = async (orderId) => {
   try {
     const response = await fetch(
@@ -441,27 +485,59 @@ if (!isEditing) {
   }
 };
 
-  const updateProduct = (index, field, value) => {
-    setProducts((current) =>
-      current.map((product, i) =>
-        i === index
-          ? {
-              ...product,
-              [field]:
-                field === "name"
-                  ? value
-                  : Math.max(0, Number(value) || 0),
-            }
-          : product
-      )
-    );
-  };
+
+
+
+
+
+
+  const addProduct = () => {
+  setProducts((current) => [
+    ...current,
+    {
+      itemId: "",
+      name: "",
+      qty: 1,
+      price: 0,
+    },
+  ]);
+};
+
+const updateProduct = (index, field, value) => {
+  setProducts((current) =>
+    current.map((product, i) => {
+      if (i !== index) return product;
+
+      if (field === "itemId") {
+        const selectedProduct = availableProducts.find(
+          (item) => String(item.itemId) === String(value)
+        );
+
+        return {
+          ...product,
+          itemId: selectedProduct ? selectedProduct.itemId : "",
+          name: selectedProduct ? selectedProduct.name : "",
+          price: selectedProduct ? Number(selectedProduct.price) : 0,
+        };
+      }
+
+      return {
+        ...product,
+        [field]: Math.max(0, Number(value) || 0),
+      };
+    })
+  );
+};
+
+const removeProduct = (index) => {
+  setProducts((current) =>
+    current.filter((_, i) => i !== index)
+  );
+};
 
   const handleViewOrder = (order) => {
   setSelectedId(order.id);
-  setProducts(order.products || []);
 };
-
   
 
   return (
@@ -584,43 +660,40 @@ if (!isEditing) {
   </div>
 
   <div className="global-search purchase-global-search">
-    <input
-      aria-label="Search purchase orders"
-      placeholder="Search anything ..."
-      value={search}
-      onChange={(event) => {
-  const newDate = event.target.value;
+  <input
+    aria-label="Search purchase orders"
+    placeholder="Search anything ..."
+    value={search}
+    onChange={(event) => setSearch(event.target.value)}
+  />
+  <Search size={19} />
+</div>
+<div className="purchase-notification-wrap">
+  <button
+    type="button"
+    className="notification"
+    aria-label="Notifications"
+    onClick={() =>
+      setShowNotifications((current) => !current)
+    }
+  >
+    <Bell size={20} />
 
-  setOrderDate(newDate);
-  setExpectedDate(addDays(newDate, 3));
-}}
-    />
-    <span>⌕</span>
-  </div>
-
-  <div className="purchase-notification-wrap">
-    <button
-      type="button"
-      className="notification"
-      aria-label="Notifications"
-      onClick={() =>
-        setShowNotifications((current) => !current)
-      }
-    >
-      <Bell size={20} />
+    {activeOrders > 0 && (
       <span>{activeOrders}</span>
-    </button>
-
-    {showNotifications && (
-      <div className="purchase-notification-popover">
-        <strong>Notifications</strong>
-        <p>
-          {activeOrders} purchase order(s) are waiting for
-          receiving.
-        </p>
-      </div>
     )}
-  </div>
+  </button>
+
+  {showNotifications && (
+    <div className="purchase-notification-popover">
+      <strong>Notifications</strong>
+      <p>
+        {activeOrders} purchase order(s) are waiting for
+        receiving.
+      </p>
+    </div>
+  )}
+</div>
 
 </header>
 
@@ -668,31 +741,128 @@ if (!isEditing) {
 
           {/* Supplier */}
           <div className="purchase-field">
-            <label htmlFor="po-supplier">Supplier</label>
-            <input
-              id="po-supplier"
-              type="text"
-              value={supplier}
-              onChange={(event) => setSupplier(event.target.value)}
-              placeholder="Enter supplier name"
-              required
-            />
-          </div>
+  <label htmlFor="po-supplier">Supplier</label>
 
-          {/* PO Number */}
-          <div className="purchase-field">
-            <label htmlFor="po-number">PO Number</label>
-            <input
-                id="po-number"
-                type="text"
-                value={poNumber}
-                onChange={(event) => setPoNumber(event.target.value)}
-                placeholder="Enter PO number"
-                disabled={!!editingId}
-                required
-              />
-          </div>
+  <select
+    id="po-supplier"
+    value={supplier}
+    onChange={(event) => setSupplier(event.target.value)}
+    required
+  >
+    <option value="">Select Supplier</option>
 
+    {availableSuppliers.map((item) => (
+      <option
+        key={item.supplier_id}
+        value={item.supplier_name}
+      >
+        {item.supplier_name}
+      </option>
+    ))}
+  </select>
+</div>
+
+</div>
+
+{/* PURCHASE ORDER PRODUCTS */}
+<div className="purchase-form-products">
+
+  <div className="purchase-form-products-heading">
+    <div>
+      <h3>Order Products</h3>
+      <p>Select products and enter their quantities and unit prices.</p>
+    </div>
+
+    <button
+      type="button"
+      className="purchase-add-product-button"
+      onClick={addProduct}
+    >
+      <Plus size={16} />
+      Add Product
+    </button>
+  </div>
+
+  {products.map((product, index) => (
+    <div
+      className="purchase-product-form-row"
+      key={`product-row-${index}`}
+    >
+      <div className="purchase-field">
+        <label>Product</label>
+
+        <select
+          value={product.itemId}
+          onChange={(event) =>
+            updateProduct(index, "itemId", event.target.value)
+          }
+          required
+        >
+          <option value="">Select Product</option>
+
+          {availableProducts.map((item) => (
+            <option
+              key={item.itemId}
+              value={item.itemId}
+            >
+              {item.name}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="purchase-field">
+        <label>Quantity</label>
+
+        <input
+          type="number"
+          min="1"
+          value={product.qty}
+          onChange={(event) =>
+            updateProduct(index, "qty", event.target.value)
+          }
+          required
+        />
+      </div>
+
+      <div className="purchase-field">
+        <label>Unit Price (Rs.)</label>
+
+        <input
+          type="number"
+          min="0.01"
+          step="0.01"
+          value={product.price}
+          onChange={(event) =>
+            updateProduct(index, "price", event.target.value)
+          }
+          required
+        />
+      </div>
+
+      <button
+        type="button"
+        className="purchase-remove-product-button"
+        onClick={() => removeProduct(index)}
+        title="Remove Product"
+        aria-label="Remove Product"
+      >
+        <Trash2 size={17} />
+      </button>
+    </div>
+  ))}
+
+  {products.length === 0 && (
+    <p className="purchase-no-products">
+      No products added. Click Add Product to select products.
+    </p>
+  )}
+
+</div>
+
+<div className="purchase-form-actions">
+
+          
           {/* Order Date */}
           <div className="purchase-field">
             <label htmlFor="po-order-date">Order Date</label>
@@ -765,7 +935,7 @@ if (!isEditing) {
                           <th>Supplier</th>
                           <th>Total Amount</th>
                           <th>Status</th>
-                          <th>Actions</th>
+                          
                         </tr>
                       </thead>
 
@@ -800,41 +970,14 @@ if (!isEditing) {
                               </span>
                             </td>
 
-                            <td>
-                              <div
-  className="purchase-row-actions"
-  onClick={(event) => event.stopPropagation()}
->
-  
-
-  <button
-    type="button"
-    className="purchase-action-btn edit"
-    title="Edit Order"
-    aria-label="Edit Order"
-    onClick={() => handleEdit(order)}
-  >
-    <Pencil size={16} />
-  </button>
-
-  <button
-    type="button"
-    className="purchase-action-btn delete"
-    title="Delete Order"
-    aria-label="Delete Order"
-    onClick={() => handleDelete(order)}
-  >
-    <Trash2 size={16} />
-  </button>
-</div>
-                            </td>
+                            
                           </tr>
                         ))}
 
                         {filteredOrders.length === 0 && (
                           <tr>
                             <td
-                              colSpan="5"
+                              colSpan="4"
                               className="purchase-empty"
                             >
                               No purchase orders found.
@@ -883,15 +1026,40 @@ if (!isEditing) {
   >
     {selectedOrder.status}
   </span>
+
+  {selectedOrder.status === "Pending" && (
+  <div className="purchase-row-actions purchase-details-actions">
+
+    <button
+      type="button"
+      className="purchase-action-btn edit"
+      title="Edit Order"
+      aria-label="Edit Order"
+      onClick={() => handleEdit(selectedOrder)}
+    >
+      <Pencil size={16} />
+    </button>
+
+    <button
+      type="button"
+      className="purchase-action-btn delete"
+      title="Delete Order"
+      aria-label="Delete Order"
+      onClick={() => handleDelete(selectedOrder)}
+    >
+      <Trash2 size={16} />
+    </button>
+
+  </div>
+)}
 </div>
 
                     <div className="purchase-products-heading">
-                      <span>Products</span>
-                      <span>Qty</span>
-                    </div>
+  <span>Products</span>
+</div>
 
                     <div className="purchase-products-list">
-                      {products.map((product, index) => (
+                      {selectedProducts.map((product, index) => (
                         <div
                           className="purchase-product"
                           key={`${product.name}-${index}`}
@@ -899,9 +1067,8 @@ if (!isEditing) {
                           <div className="purchase-product-info">
                             <strong>{product.name}</strong>
                             <span>
-                              {product.qty} Qty -{" "}
-                              {formatMoney(product.price)}
-                            </span>
+  {product.qty} Qty - {formatMoney(product.price)}
+</span>
                           </div>
 
                           <strong>
@@ -911,23 +1078,20 @@ if (!isEditing) {
                       ))}
                     </div>
 
+                  
+
                     <div className="purchase-totals">
                       <div>
                         <span>Subtotal</span>
                         <strong>{formatMoney(subtotal)}</strong>
                       </div>
 
-                      <div>
-                        <span>Tax (11.8%)</span>
-                        <strong>{formatMoney(tax)}</strong>
-                      </div>
+                      
 
                       <div className="purchase-grand-total">
                         <span>Grand Total</span>
                         <strong>
-                          {formatMoney(
-                            selectedOrder.amount || grandTotal
-                          )}
+                          {formatMoney(selectedOrder.amount)}
                         </strong>
                       </div>
                     </div>

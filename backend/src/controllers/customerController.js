@@ -5,20 +5,23 @@ const db = require("../config/database");
 const getAllCustomers = async (req, res, next) => {
   try {
     const [customers] = await db.query(`
-      SELECT
-        c.id,
-        c.name,
-        c.phone,
-        c.email,
-        c.joined_date,
-        c.status,
-        c.created_at,
-        COALESCE(SUM(o.amount), 0) AS total_spent
-      FROM customers c
-      LEFT JOIN orders o ON o.customer_id = c.id
-      GROUP BY c.id
-      ORDER BY c.id ASC
-    `);
+  SELECT
+    c.id,
+    (SELECT COUNT(*) FROM customers c2 WHERE c2.id <= c.id) AS customer_number,
+    c.name,
+    c.phone,
+    c.email,
+    DATE_FORMAT(c.joined_date, '%Y-%m-%d') AS joined_date,
+    c.status,
+    c.created_at,
+    COALESCE(SUM(o.amount), 0) AS total_spent
+  FROM customers c
+  LEFT JOIN orders o ON o.customer_id = c.id
+  GROUP BY c.id
+  ORDER BY c.id ASC
+`);
+
+    
 
     res.status(200).json(customers);
   } catch (error) {
@@ -38,13 +41,19 @@ const addCustomer = async (req, res, next) => {
       });
     }
 
+    // Get today's date using Sri Lanka timezone
+    const joinedDate = new Date().toLocaleDateString("en-CA", {
+      timeZone: "Asia/Colombo",
+    });
+
     const [result] = await db.query(
-      `INSERT INTO customers (name, phone, email)
-       VALUES (?, ?, ?)`,
+      `INSERT INTO customers (name, phone, email, joined_date)
+       VALUES (?, ?, ?, ?)`,
       [
         name.trim(),
         phone?.trim() || null,
         email?.trim() || null,
+        joinedDate,
       ]
     );
 

@@ -144,12 +144,24 @@ function RevenueChart({ chartData = [] }) {
 }
 
 function Reports({ onNavigate, onLogout }) {
-  const [dateRange, setDateRange] = useState({
-    from: "2026-10-01",
-    to: "2026-10-31",
-  });
+  const getDefaultDateRange = () => {
+  const today = new Date();
+
+  const year = today.getFullYear();
+  const month = String(today.getMonth() + 1).padStart(2, "0");
+  const day = String(today.getDate()).padStart(2, "0");
+
+  return {
+    from: `${year}-${month}-01`,
+    to: `${year}-${month}-${day}`,
+  };
+};
+
+const [dateRange, setDateRange] = useState(getDefaultDateRange);
   const [search, setSearch] = useState("");
-  const [notice, setNotice] = useState("");
+  const [notifications, setNotifications] = useState([]);
+const [notificationCount, setNotificationCount] = useState(0);
+const [notificationOpen, setNotificationOpen] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
 
     const [reportData, setReportData] = useState(null);
@@ -185,6 +197,31 @@ function Reports({ onNavigate, onLogout }) {
 
     fetchReports();
   }, [dateRange.from, dateRange.to]);
+
+  useEffect(() => {
+  const fetchNotifications = async () => {
+    try {
+      const response = await fetch(
+        "http://localhost:5000/api/reports/notifications",
+        { credentials: "include" }
+      );
+
+      if (!response.ok) {
+        throw new Error("Failed to load notifications.");
+      }
+
+      const data = await response.json();
+
+      setNotifications(data.notifications || []);
+      setNotificationCount(data.count || 0);
+
+    } catch (error) {
+      console.error("Notification error:", error);
+    }
+  };
+
+  fetchNotifications();
+}, []);
 
     const products = useMemo(
     () => (reportData?.topProducts || []).filter((product) =>
@@ -292,14 +329,16 @@ function Reports({ onNavigate, onLogout }) {
             </div>
 
             <button
-              className="reports-notification sp-icon-button"
-              type="button"
-              aria-label="Notifications"
-              onClick={() => setNotice("You have 4 notifications.")}
-            >
-              <Bell size={20} />
-              <b>4</b>
-            </button>
+  className="reports-notification sp-icon-button"
+  type="button"
+  aria-label="Notifications"
+  onClick={() => setNotificationOpen(!notificationOpen)}
+>
+  <Bell size={20} />
+  {notificationCount > 0 && (
+    <b>{notificationCount}</b>
+  )}
+</button>
 
             <div className="sp-profile">
               <div className="sp-avatar">O</div>
@@ -311,12 +350,28 @@ function Reports({ onNavigate, onLogout }) {
           </div>
         </header>
 
-        {notice && (
-          <div className="reports-notice">
-            {notice}
-            <button type="button" onClick={() => setNotice("")}>✕</button>
-          </div>
-        )}
+        {notificationOpen && (
+  <div className="reports-notice">
+    <strong>Notifications</strong>
+
+    <button
+      type="button"
+      onClick={() => setNotificationOpen(false)}
+    >
+      ✕
+    </button>
+
+    {notifications.length > 0 ? (
+      notifications.map((item) => (
+        <p key={item.id}>
+          {item.message}
+        </p>
+      ))
+    ) : (
+      <p>No new notifications.</p>
+    )}
+  </div>
+)}
 
         <div className="reports-content">
           <section className="reports-toolbar">

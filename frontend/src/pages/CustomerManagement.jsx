@@ -28,7 +28,6 @@ import {
 } from "lucide-react";
 
 import "../style.css";
-import { getDashboard } from "../services/dashboardService";
 
 const API_URL = "http://localhost:5000/api/customers";
 
@@ -97,63 +96,21 @@ export default function CustomerManagement({ onNavigate, onLogout }) {
   const [form, setForm] = useState(emptyCustomer);
   const [mobileMenu, setMobileMenu] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
+  
+  const inactiveCustomersCount = customers.filter(
+  (customer) => customer.status === "Inactive"
+).length;
 
-  const [notificationData, setNotificationData] = useState({
-    lowStock: [],
-    expiringProducts: [],
-    purchaseOrders: []
-  });
-
-  useEffect(() => {
-    const fetchNotifications = async () => {
-      try {
-        const data = await getDashboard();
-
-        setNotificationData({
-          lowStock: data.lowStock || [],
-          expiringProducts: data.expiringProducts || [],
-          purchaseOrders: data.purchaseOrders || []
-        });
-      } catch (error) {
-        console.error("Failed to load notifications:", error);
-      }
-    };
-
-    fetchNotifications();
-  }, []);
-
-  const lowStockCount = notificationData.lowStock.length;
-
-  const expiringCount = notificationData.expiringProducts.length;
-
-  const pendingOrdersCount = notificationData.purchaseOrders.filter(
-    (order) => order.status === "Pending"
-  ).length;
 
   const notifications = [];
 
-  if (lowStockCount > 0) {
-    notifications.push({
-      id: 1,
-      message: `${lowStockCount} products have low stock.`
-    });
-  }
 
-  if (expiringCount > 0) {
-    notifications.push({
-      id: 2,
-      message: `${expiringCount} products are expiring soon.`
-    });
-  }
-
-  if (pendingOrdersCount > 0) {
-    notifications.push({
-      id: 3,
-      message: `${pendingOrdersCount} purchase orders pending.`
-    });
-  }
-
-  
+  if (inactiveCustomersCount > 0) {
+  notifications.push({
+    id: 4,
+    message: `${inactiveCustomersCount} customers have inactive accounts.`
+  });
+}
 
   const pageSize = 5;
 
@@ -164,16 +121,16 @@ export default function CustomerManagement({ onNavigate, onLogout }) {
     return () => window.clearTimeout(timer);
   }, [notice]);
 
-  const filteredCustomers = useMemo(() => {
+  
+const filteredCustomers = useMemo(() => {
   const query = search.trim().toLowerCase();
 
   return customers.filter((customer) => {
+    const customerCode = `CUS${String(customer.customer_number).padStart(5, "0")}`;
+
     const text = `
       ${customer.name}
-      ${customer.id}
-      ${String(customer.id).slice(-6)}
-      ${customer.phone}
-      ${customer.email}
+      ${customerCode}
     `.toLowerCase();
 
     return (
@@ -633,9 +590,7 @@ export default function CustomerManagement({ onNavigate, onLogout }) {
 
                           <div className="customer-person-details">
                             <strong>{customer.name}</strong>
-                            <span>ID: #{filteredCustomers.findIndex(
-  (item) => item.id === customer.id
-) + 1}</span>
+                            <span>ID: CUS{String(customer.customer_number).padStart(5, "0")}</span>
                           </div>
                         </div>
                       </td>

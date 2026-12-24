@@ -224,4 +224,68 @@ const missingCostItems = Number(costRows[0].missingCostItems);
   }
 }
 
-module.exports = { getReports };
+
+async function getReportNotifications(req, res) {
+  try {
+
+    // Low Stock and Out of Stock Items
+    const [stockRows] = await db.query(
+      `SELECT item_id, item_name, quantity
+       FROM item
+       WHERE quantity <= 40
+       ORDER BY quantity ASC`
+    );
+
+    // Pending Purchase Orders
+    const [pendingOrders] = await db.query(
+      `SELECT purchase_order_id
+       FROM purchase_orders
+       WHERE status = 'Pending'`
+    );
+
+    const notifications = [];
+
+    // Stock Notifications
+    stockRows.forEach((item) => {
+
+      if (Number(item.quantity) === 0) {
+        notifications.push({
+          id: `stock-${item.item_id}`,
+          message: `${item.item_name} is Out of Stock.`
+        });
+
+      } else {
+        notifications.push({
+          id: `stock-${item.item_id}`,
+          message: `${item.item_name} has Low Stock (${item.quantity}).`
+        });
+      }
+
+    });
+
+    // Purchase Order Notifications
+    pendingOrders.forEach((order) => {
+      notifications.push({
+        id: `po-${order.purchase_order_id}`,
+        message: `Purchase Order PO-${order.purchase_order_id} is Pending.`
+      });
+    });
+
+    res.json({
+      count: notifications.length,
+      notifications
+    });
+
+  } catch (error) {
+    console.error("getReportNotifications error:", error);
+
+    res.status(500).json({
+      message: "Failed to load notifications."
+    });
+  }
+}
+
+module.exports = {
+  getReports,
+  getReportNotifications
+};

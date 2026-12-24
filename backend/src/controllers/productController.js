@@ -21,8 +21,10 @@ const formatProduct = (item) => ({
   unit: item.unit || "Pack",
   price: Number(item.unit_price),
   stock: Number(item.quantity),
+  item_discount: Number(item.item_discount ?? 0),
   status: getStatus(item.quantity),
   image: item.image_path || null,
+  image_path: item.image_path || null,
 });
 
 
@@ -105,13 +107,14 @@ exports.getItemById = async (req, res) => {
 exports.createItem = async (req, res) => {
   try {
     const {
-      name,
-      category,
-      unit,
-      price,
-      stock,
-      image,
-    } = req.body;
+  name,
+  category,
+  unit,
+  price,
+  stock,
+  item_discount,
+  image,
+} = req.body;
 
     if (
       !name ||
@@ -141,12 +144,24 @@ exports.createItem = async (req, res) => {
       });
     }
 
+    const productDiscount = Number(item_discount ?? 0);
+
+if (
+  !Number.isFinite(productDiscount) ||
+  productDiscount < 0 ||
+  productDiscount > 100
+) {
+  return res.status(400).json({
+    message: "Discount must be between 0% and 100%",
+  });
+}
+
     const productCode = await generateProductCode();
 
 const [result] = await db.execute(
   `INSERT INTO item
-   (product_code, item_name, category, unit, unit_price, quantity, image_path)
-   VALUES (?, ?, ?, ?, ?, ?, ?)`,
+   (product_code, item_name, category, unit, unit_price, quantity, item_discount, image_path)
+   VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
   [
     productCode,
     productName,
@@ -154,6 +169,7 @@ const [result] = await db.execute(
     unit,
     productPrice,
     productStock,
+    productDiscount,
     image || null,
   ]
 );
@@ -179,13 +195,14 @@ const [result] = await db.execute(
 exports.updateItem = async (req, res) => {
   try {
     const {
-      name,
-      category,
-      unit,
-      price,
-      stock,
-      image,
-    } = req.body;
+  name,
+  category,
+  unit,
+  price,
+  stock,
+  item_discount,
+  image,
+} = req.body;
 
     if (
       !name ||
@@ -215,6 +232,18 @@ exports.updateItem = async (req, res) => {
       });
     }
 
+
+    const productDiscount = Number(item_discount ?? 0);
+
+if (
+  !Number.isFinite(productDiscount) ||
+  productDiscount < 0 ||
+  productDiscount > 100
+) {
+  return res.status(400).json({
+    message: "Discount must be between 0% and 100%",
+  });
+}
     const [result] = await db.execute(
   `UPDATE item
    SET item_name = ?,
@@ -222,6 +251,7 @@ exports.updateItem = async (req, res) => {
        unit = ?,
        unit_price = ?,
        quantity = ?,
+       item_discount = ?,
        image_path = ?
    WHERE item_id = ?
    AND is_archived = 0`,
@@ -231,6 +261,7 @@ exports.updateItem = async (req, res) => {
     unit,
     productPrice,
     productStock,
+    productDiscount,
     image || null,
     req.params.id,
   ]

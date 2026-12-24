@@ -188,25 +188,55 @@ const productImages = import.meta.glob("../img/*", {
   import: "default",
 });
 
+// Generate image filename and display name automatically
+const productImageOptions = Object.entries(productImages)
+  .filter(([path]) => /\.(png|jpe?g|webp|gif)$/i.test(path))
+  .map(([path, url]) => {
+    const fileName = path.split("/").pop();
+
+    const displayName = fileName
+      .replace(/\.[^/.]+$/, "")
+      .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+      .replace(/[_-]/g, " ")
+      .replace(/\b\w/g, (letter) => letter.toUpperCase());
+
+    return {
+      fileName,
+      displayName,
+      url,
+    };
+  });
+
+// Get the image URL using its filename
 const getProductImage = (imagePath) => {
   if (!imagePath) return null;
-
-  if (/^(https?:|data:|blob:)/i.test(imagePath)) {
-    return imagePath;
-  }
 
   const fileName = String(imagePath)
     .replace(/\\/g, "/")
     .split("/")
     .pop();
 
-  const matchedImage = Object.entries(productImages).find(
-    ([path]) =>
-      path.split("/").pop().toLowerCase() ===
-      fileName.toLowerCase()
+  const matchedImage = productImageOptions.find(
+    (image) =>
+      image.fileName.toLowerCase() === fileName.toLowerCase() ||
+      image.url === imagePath
   );
 
-  return matchedImage ? matchedImage[1] : null;
+  return matchedImage ? matchedImage.url : null;
+};
+
+// Get the original filename for database storage
+const getImageFileName = (imagePath) => {
+  if (!imagePath) return "";
+
+  const matchedImage = productImageOptions.find(
+    (image) =>
+      image.url === imagePath ||
+      image.fileName.toLowerCase() ===
+        String(imagePath).replace(/\\/g, "/").split("/").pop().toLowerCase()
+  );
+
+  return matchedImage ? matchedImage.fileName : "";
 };
 
 
@@ -259,6 +289,7 @@ const [revenueLoading, setRevenueLoading] = useState(true);
   unit: "Pack",
   price: "",
   stock: "",
+  item_discount: "0",
   image: "",
 });
 
@@ -273,12 +304,16 @@ const [revenueLoading, setRevenueLoading] = useState(true);
       ]);
 
       setProducts(
-  productsData.map((product) => ({
-    ...product,
-    image: getProductImage(product.image),
-  }))
-);
+  productsData.map((product) => {
+    const imagePath = product.image_path || product.image;
 
+    return {
+      ...product,
+      image_path: getImageFileName(imagePath),
+      image: getProductImage(imagePath),
+    };
+  })
+);
       setCategories(
         categoriesData.map((category) => category.category_name)
       );
@@ -376,6 +411,7 @@ useEffect(() => {
   unit: "Pack",
   price: "",
   stock: "",
+  item_discount: "0",
   image: "",
 });
 
@@ -391,7 +427,8 @@ useEffect(() => {
       unit: product.unit,
       price: String(product.price),
       stock: String(product.stock),
-      image: product.image || "",
+      item_discount: String(product.item_discount ?? 0),
+      image: product.image_path || "",
     });
 
     setShowModal(true);
@@ -402,8 +439,9 @@ const handleSave = async (event) => {
   event.preventDefault();
 
   const name = form.name.trim();
-  const price = Number(form.price);
-  const stock = Number(form.stock);
+const price = Number(form.price);
+const stock = Number(form.stock);
+const itemDiscount = Number(form.item_discount);
 
   if (
     !name ||
@@ -426,14 +464,24 @@ const handleSave = async (event) => {
     return;
   }
 
+  if (
+  !Number.isFinite(itemDiscount) ||
+  itemDiscount < 0 ||
+  itemDiscount > 100
+) {
+  setNotice("Discount must be between 0% and 100%.");
+  return;
+}
+
   const productData = {
-    name,
-    category: form.category,
-    unit: form.unit,
-    price,
-    stock,
-    image: form.image || null,
-  };
+  name,
+  category: form.category,
+  unit: form.unit,
+  price,
+  stock,
+  item_discount: itemDiscount,
+  image: form.image || null,
+};
 
   try {
     if (editingProduct) {
@@ -446,15 +494,16 @@ const handleSave = async (event) => {
       );
 
       setProducts((previous) =>
-        previous.map((product) =>
-          product.id === editingProduct.id
-            ? {
-                ...data.product,
-                image: getProductImage(data.product.image),
-              }
-            : product
-        )
-      );
+  previous.map((product) =>
+    product.id === editingProduct.id
+      ? {
+          ...data.product,
+          image_path: data.product.image_path,
+          image: getProductImage(data.product.image_path),
+        }
+      : product
+  )
+);
 
       setNotice("Product updated successfully.");
 
@@ -465,12 +514,13 @@ const handleSave = async (event) => {
       });
 
       setProducts((previous) => [
-        ...previous,
-        {
-          ...data.product,
-          image: getProductImage(data.product.image),
-        },
-      ]);
+  ...previous,
+  {
+    ...data.product,
+    image_path: data.product.image_path,
+    image: getProductImage(data.product.image_path),
+  },
+]);
 
       setNotice("New product added successfully.");
     }
@@ -1289,6 +1339,7 @@ const handleSave = async (event) => {
 
                 <label>
   Product Image
+
   <select
     value={form.image}
     onChange={(event) =>
@@ -1299,16 +1350,12 @@ const handleSave = async (event) => {
     }
   >
     <option value="">No image</option>
-    <option value={sambaRice}>Rice</option>
-    <option value={freshMilk}>Fresh Milk</option>
-    <option value={whiteSugar}>Sugar</option>
-    <option value={cookingOil}>Cooking Oil</option>
-    <option value={teaBags}>Tea</option>
-    <option value={primaNoodles}>Noodles</option>
-    <option value={salt}>Salt</option>
-    <option value={surfExcel}>Surf Excel</option>
-    <option value={marieBiscuits}>Biscuits</option>
-    <option value={milk500mlImage}>Milk 500ml</option>
+
+    {productImageOptions.map((image) => (
+      <option key={image.fileName} value={image.fileName}>
+        {image.displayName}
+      </option>
+    ))}
   </select>
 </label>
 
@@ -1375,6 +1422,24 @@ const handleSave = async (event) => {
                     placeholder="Enter quantity"
                   />
                 </label>
+
+                <label>
+  Discount (%)
+  <input
+    type="number"
+    min="0"
+    max="100"
+    step="0.01"
+    value={form.item_discount}
+    onChange={(event) =>
+      setForm({
+        ...form,
+        item_discount: event.target.value,
+      })
+    }
+    placeholder="Enter discount percentage"
+  />
+</label>
               </div>
 
               <div className="pm-modal-actions">
